@@ -154,6 +154,7 @@ export default function LiveScore({ match, admin, request, view }) {
       <NavLink to={'/matches/' + match.id + '/live'}>Overview</NavLink>
       <NavLink to={'/matches/' + match.id + '/scorecard'}>Scorecard</NavLink>
       <NavLink to={'/matches/' + match.id + '/commentary'}>Commentary</NavLink>
+      <NavLink to={'/matches/' + match.id + '/insights'}>Ask AI</NavLink>
     </nav>
     {offline && <p role="alert">Updates interrupted. Showing the last confirmed score.</p>}
     {!score && !offline && <p role="status">Loading score…</p>}

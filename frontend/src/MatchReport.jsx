@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
+import MatchAssistant from './MatchAssistant'
 import './report.css'
 
 const overs = balls => Math.floor(balls / 6) + '.' + balls % 6
@@ -129,7 +130,9 @@ export default function MatchReport({ state, view }) {
       </div>
       <div><strong>{row.runs}/{row.wickets}</strong><span>{overs(row.balls)} overs</span></div>
     </div>
-    {view === 'commentary' ? <Commentary key={row.number} row={row} /> :
+    {view === 'insights' && <MatchAssistant key={row.number} state={state} row={row} />}
+    {view === 'commentary' && <Commentary key={row.number} row={row} />}
+    {view === 'scorecard' &&
       <Scorecard row={row} team={team(row.battingTeamId)} name={name} finished={!!row.end || state.status === 'FINISHED'} />}
   </div>
 }

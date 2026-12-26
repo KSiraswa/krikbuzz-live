@@ -223,6 +223,7 @@ export default function AuthApp() {
       <Route path="/matches/:matchId/live" element={<ProtectedPage key="live" section="live" />} />
       <Route path="/matches/:matchId/scorecard" element={<ProtectedPage key="scorecard" section="scorecard" />} />
       <Route path="/matches/:matchId/commentary" element={<ProtectedPage key="commentary" section="commentary" />} />
+      <Route path="/matches/:matchId/insights" element={<ProtectedPage key="insights" section="insights" />} />
       {['teams', 'players', 'matches'].map(section => (
         <Route key={section} path={'/' + section} element={<ProtectedPage key="cricket" section={section} />} />
       ))}

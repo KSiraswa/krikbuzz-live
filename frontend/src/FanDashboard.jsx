@@ -42,6 +42,7 @@ function MatchCard({ match, featured = false }) {
       {current && <>
         <Link to={path + '/scorecard'}>Scorecard</Link>
         <Link to={path + '/commentary'}>Commentary</Link>
+        <Link to={path + '/insights'}>Ask AI</Link>
       </>}
     </div>}
   </article>

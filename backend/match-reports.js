@@ -67,7 +67,7 @@ function buildReport(state, events) {
             info.falls.push({ playerId: ball.dismissedId, runs, wickets, label });
         }
         info.deliveries.push({
-            version, label, runs, wickets, total: ball.total, extra: ball.extra,
+            version, label, over: ball.over + 1, legal, runs, wickets, total: ball.total, extra: ball.extra,
             wicket: ball.wicket, boundary: ["NONE", "NO_BALL"].includes(ball.extra) && [4, 6].includes(ball.runs),
             text: describe(ball, names),
         });

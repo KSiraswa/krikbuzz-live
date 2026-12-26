@@ -83,6 +83,7 @@ function Match({ match, admin, players }) {
       {match.score && <div className="match-links">
         <Link to={'/matches/' + match.id + '/scorecard'}>Scorecard</Link>
         <Link to={'/matches/' + match.id + '/commentary'}>Commentary</Link>
+        <Link to={'/matches/' + match.id + '/insights'}>Ask AI</Link>
       </div>}
       {admin && !match.score && <Link className="setup-link" to={'/admin/matches/' + match.id}>Match setup <ArrowRight /></Link>}
     </>}
@@ -209,10 +210,10 @@ export default function Cricket({ section, user, logout, busy }) {
   const { matchId } = useParams()
   const admin = user.role === 'ADMIN'
   const dashboard = section === 'admin'
-  const live = ['live', 'scorecard', 'commentary'].includes(section)
+  const live = ['live', 'scorecard', 'commentary', 'insights'].includes(section)
   const fan = section === 'home' || section === 'history'
   const titles = { home: 'Match centre', history: 'Match history', live: 'Live score',
-    admin: 'Admin dashboard', scorecard: 'Scorecard', commentary: 'Commentary' }
+    admin: 'Admin dashboard', scorecard: 'Scorecard', commentary: 'Commentary', insights: 'Ask Krikbuzz' }
   const match = data?.matches.find(item => item.id === matchId)
 
   async function saveSetup(body) {

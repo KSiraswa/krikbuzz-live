@@ -344,6 +344,8 @@ test("reports preserve delivery order, correct extras and remove undone branches
     const row = data.state.innings[0];
     assert.deepEqual(row.battingOrder, [a[0], a[1], a[3]]);
     assert.deepEqual(row.deliveries.map(d => d.label), ["0.2", "0.1", "0.1", "0.1"]);
+    assert.deepEqual(row.deliveries.map(d => d.legal), [true, true, false, false]);
+    assert.ok(row.deliveries.every(d => d.over === 1));
     assert.equal(row.deliveries[1].boundary, true);
     assert.match(row.deliveries[2].text, /no-ball, FOUR/);
     assert.equal(row.falls.length, 1);
@@ -358,6 +360,7 @@ test("reports preserve delivery order, correct extras and remove undone branches
     const long = (await report()).state.innings[0];
     assert.equal(long.deliveries.length, 14);
     assert.equal(long.deliveries[0].label, "1.6");
+    assert.equal(long.deliveries[0].over, 2);
     assert.equal(long.bowlers[b[1]].maidens, 1);
     assert.equal(long.bowlers[b[1]].dots, 6);
 });
