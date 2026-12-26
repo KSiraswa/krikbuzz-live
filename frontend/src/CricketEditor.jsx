@@ -97,6 +97,9 @@ export default function CricketEditor({ section, record, teams, roles, onClose, 
             <input name="startsAt" type="datetime-local" required defaultValue={localTime(record.startsAt)} />
           </label>
         </>}
+        {match && record.setup?.homeXI.length > 0 && <p>
+          Changing teams or format starts a fresh setup. Rescheduling keeps the saved selections.
+        </p>}
         {editing && <label className="status-option">
           <input type="checkbox" name={status} defaultChecked={record[status]} />
           {match ? 'Cancelled' : 'Archived'}

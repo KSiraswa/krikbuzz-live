@@ -111,3 +111,86 @@ test("fixtures require active, distinct teams, valid times and a free slot", asy
     assert.equal(schedule.matches[1].id, match.id);
     assert.equal((await api(path, 200)).match.homeTeam.code, "RED");
 });
+
+async function fixture(code, format = "T20") {
+    const home = await makeTeam(code + "A");
+    const away = await makeTeam(code + "B");
+    async function squad(team) {
+        const players = Array.from({ length: 12 }, (_, i) => ({
+            teamId: team.id, name: team.code + " Player " + i, jerseyNumber: i, role: "BATTER",
+        }));
+        const rows = await app.prisma.player.createManyAndReturn({ data: players });
+        return rows.map(p => p.id);
+    }
+    const a = await squad(home);
+    const b = await squad(away);
+    const { match } = await post("matches", {
+        homeTeamId: home.id, awayTeamId: away.id, format, venue: "Oval", startsAt: "2099-05-01T10:00:00Z",
+    });
+    const path = "matches/" + match.id + "/setup";
+    const lineups = { version: 0, homeXI: a.slice(0, 11), awayXI: b.slice(0, 11) };
+    const toss = { winnerId: away.id, decision: "BOWL" };
+    const opening = { strikerId: a[0], nonStrikerId: a[1], bowlerId: b[0] };
+    const save = (body, status = 200, token = admin) => api(path, status, { method: "PUT", token, body });
+    return { match, path, lineups, toss, opening, save, a, b };
+}
+
+test("Admin prepares a fixture in three stages, fans can read it, stale saves fail", async () => {
+    const { path, lineups, toss, opening, save } = await fixture("PLAN");
+    await save(lineups, 401, null);
+    await save(lineups, 403, fan);
+    assert.equal((await save(lineups)).match.setup.stage, "LINEUPS");
+    await save(lineups, 409);
+    assert.equal((await save({ ...lineups, toss, version: 1 })).match.setup.stage, "TOSS");
+    const { match } = await save({ ...lineups, toss, opening, version: 2 });
+    assert.equal(match.setup.stage, "READY");
+    assert.equal(match.setup.opening.battingTeamId, match.homeTeamId);
+    assert.equal(match.setup.opening.bowlingTeamId, match.awayTeamId);
+    assert.equal(match.setup.opening.overLimit, 20);
+    assert.equal((await api(path, 200, { token: fan })).match.setup.version, 3);
+    assert.equal(await app.prisma.matchSetup.count({ where: { matchId: match.id } }), 3);
+});
+
+test("setup rejects invalid XIs, toss and opening players without partial writes", async () => {
+    const { lineups, toss, opening, save, a, b, path } = await fixture("CHECK");
+    const full = { ...lineups, toss, opening };
+    for (const change of [
+        { homeXI: a }, { homeXI: a.slice(0, 10) }, { homeXI: [...a.slice(0, 10), a[0]] },
+        { awayXI: [...b.slice(0, 10), a[0]] }, { homeXI: [...a.slice(0, 10), b[11]] },
+        { toss: null }, { toss: { ...toss, winnerId: randomUUID() } }, { toss: { ...toss, decision: "WIN" } },
+        { opening: { ...opening, nonStrikerId: a[0] } }, { opening: { ...opening, bowlerId: a[2] } },
+        { opening: { ...opening, strikerId: a[11] } }, { stage: "READY" },
+    ]) await save({ ...full, ...change }, 400);
+    await patch("players/" + a[0], { archived: true });
+    await save(full, 400);
+    assert.equal((await api(path, 200)).match.setup.version, 0);
+});
+
+test("transfers flag lineups, cancellation blocks changes, format edits retain prior revisions", async () => {
+    const { match, lineups, toss, opening, save, path, a } = await fixture("MOVE", "TEST");
+    const full = { ...lineups, toss, opening };
+    assert.equal((await save(full)).match.setup.opening.overLimit, null);
+    await patch("players/" + a[0], { teamId: match.awayTeamId, jerseyNumber: null });
+    const review = (await api(path, 200)).match.setup;
+    assert.equal(review.stage, "REVIEW");
+    assert.equal(review.opening, null);
+    assert.equal(review.homeXI.length, 10);
+    await patch("matches/" + match.id, { cancelled: true });
+    await save({ ...full, version: 1 }, 409);
+    const changed = await patch("matches/" + match.id, { cancelled: false, format: "ODI" });
+    assert.equal(changed.match.setup.stage, "SCHEDULED");
+    assert.equal(changed.match.setup.version, 2);
+    await save({ ...full, version: 1 }, 409);
+    assert.equal(await app.prisma.matchSetup.count({ where: { matchId: match.id } }), 2);
+});
+
+test("away team choosing to bat sets the correct ODI opening innings", async () => {
+    const { lineups, toss, save, a, b } = await fixture("ODI", "ODI");
+    const result = await save({
+        ...lineups, toss: { ...toss, decision: "BAT" },
+        opening: { strikerId: b[0], nonStrikerId: b[1], bowlerId: a[0] },
+    });
+    const { opening } = result.match.setup;
+    assert.equal(opening.battingTeamId, result.match.awayTeamId);
+    assert.equal(opening.overLimit, 50);
+});

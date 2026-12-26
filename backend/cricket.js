@@ -1,19 +1,9 @@
 const { Router } = require("express");
 const { Role, PlayerRole, MatchFormat } = require("@prisma/client");
-const isUUID = require("validator/lib/isUUID");
 const isISO8601 = require("validator/lib/isISO8601");
 const { allowRoles } = require("./auth");
-
-class RequestError extends Error {
-    constructor(status, message) {
-        super(message);
-        this.status = status;
-    }
-}
-
-function requireValue(valid, message) {
-    if (!valid) throw new RequestError(400, message);
-}
+const { RequestError, requireValue, id } = require("./cricket-validation");
+const { addMatchSetupRoutes, invalidateSetup, matchInclude, presentMatch, attachSetup, teams } = require("./match-setup");
 
 function text(value, label, max = 80) {
     requireValue(typeof value === "string" && value.isWellFormed() && !/\p{Cc}/u.test(value),
@@ -21,11 +11,6 @@ function text(value, label, max = 80) {
     const clean = value.trim().replace(/\s+/gu, " ");
     requireValue(clean && clean.length <= max, "Enter a " + label + " of 1 to " + max + " characters.");
     return clean;
-}
-
-function id(value) {
-    requireValue(typeof value === "string" && isUUID(value), "Invalid ID.");
-    return value.toLowerCase();
 }
 
 function choice(options, message) {
@@ -131,17 +116,19 @@ async function checkRelations(tx, model, record) {
 const relations = {
     team: { _count: { select: { players: { where: { archived: false } } } } },
     player: { team: true },
-    match: { homeTeam: true, awayTeam: true },
+    match: matchInclude,
 };
 
 function createCricket(prisma) {
     const router = Router();
     const admin = allowRoles(Role.ADMIN);
     router.use(allowRoles(Role.FAN, Role.ADMIN));
+    addMatchSetupRoutes(router, prisma, admin);
 
     for (const [plural, model] of Object.entries({ teams: "team", players: "player", matches: "match" })) {
         const path = "/" + plural;
         const include = relations[model];
+        const present = model === "match" ? presentMatch : record => record;
         router.get([path, path + "/:id"], async (req, res) => {
             const where = {};
             const archived = req.user.role === Role.ADMIN && req.query.includeArchived === "true";
@@ -154,7 +141,7 @@ function createCricket(prisma) {
                     } : include,
                 });
                 if (!record) throw new RequestError(404, "Record not found.");
-                return res.json({ [model]: record });
+                return res.json({ [model]: present(record) });
             }
             if (req.query.teamId !== undefined) {
                 const teamId = id(req.query.teamId);
@@ -163,7 +150,7 @@ function createCricket(prisma) {
             }
             const orderBy = model === "match" ? { startsAt: "asc" } : { name: "asc" };
             const records = await prisma[model].findMany({ where, include, orderBy });
-            res.json({ [plural]: records });
+            res.json({ [plural]: records.map(present) });
         });
 
         async function save(req, res) {
@@ -174,10 +161,12 @@ function createCricket(prisma) {
                 const where = { id: key };
                 const current = key ? await tx[model].findUniqueOrThrow({ where }) : {};
                 await checkRelations(tx, model, { ...current, ...data });
-                return key ? tx[model].update({ where, data, include })
-                    : tx[model].create({ data, include });
+                if (key && model === "match") await invalidateSetup(tx, current, data);
+                const args = { data, include: model === "match" ? teams : include };
+                const result = key ? await tx[model].update({ where, ...args }) : await tx[model].create(args);
+                return model === "match" ? attachSetup(tx, result) : result;
             }, { isolationLevel: "Serializable", timeout: 15000 });
-            res.status(key ? 200 : 201).json({ [model]: saved });
+            res.status(key ? 200 : 201).json({ [model]: present(saved) });
         }
 
         router.post(path, admin, save);
@@ -188,6 +177,9 @@ function createCricket(prisma) {
         if (error instanceof RequestError) return res.status(error.status).json({ error: error.message });
         if (error.code === "P2025") return res.status(404).json({ error: "Record not found." });
         if (error.code === "P2002") {
+            if (req.path.startsWith("/matches")) {
+                return res.status(409).json({ error: "Match setup changed. Reload before saving." });
+            }
             const message = req.path.startsWith("/players")
                 ? "This jersey number is in use on that team." : "This team name or code is in use.";
             return res.status(409).json({ error: message });

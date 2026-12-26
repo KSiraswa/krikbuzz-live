@@ -46,40 +46,100 @@ enum MatchFormat {
 }
 
 model Team {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name        String   @db.VarChar(80)
-  code        String   @unique @db.VarChar(6)
-  city        String   @db.VarChar(80)
-  archived    Boolean  @default(false)
+  id          String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String          @db.VarChar(80)
+  code        String          @unique @db.VarChar(6)
+  city        String          @db.VarChar(80)
+  archived    Boolean         @default(false)
   players     Player[]
-  homeMatches Match[]  @relation("Home")
-  awayMatches Match[]  @relation("Away")
+  homeMatches Match[]         @relation("Home")
+  awayMatches Match[]         @relation("Away")
+  selections  PlayingMember[]
+  tossWins    MatchSetup[]
+  batting     Innings[]       @relation("Batting")
+  bowling     Innings[]       @relation("Bowling")
 }
 
 model Player {
-  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name         String     @db.VarChar(80)
-  role         PlayerRole
-  jerseyNumber Int?
-  teamId       String     @db.Uuid
-  team         Team       @relation(fields: [teamId], references: [id], onUpdate: Restrict)
-  archived     Boolean    @default(false)
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String          @db.VarChar(80)
+  role          PlayerRole
+  jerseyNumber  Int?
+  teamId        String          @db.Uuid
+  team          Team            @relation(fields: [teamId], references: [id], onUpdate: Restrict)
+  archived      Boolean         @default(false)
+  selections    PlayingMember[]
+  strikerStarts Innings[]       @relation("Striker")
+  partnerStarts Innings[]       @relation("Partner")
+  bowlingStarts Innings[]       @relation("FirstBowler")
 
   @@index([teamId, archived])
 }
 
 model Match {
-  id         String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  homeTeamId String      @db.Uuid
-  awayTeamId String      @db.Uuid
-  homeTeam   Team        @relation("Home", fields: [homeTeamId], references: [id], onUpdate: Restrict)
-  awayTeam   Team        @relation("Away", fields: [awayTeamId], references: [id], onUpdate: Restrict)
+  id         String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  homeTeamId String       @db.Uuid
+  awayTeamId String       @db.Uuid
+  homeTeam   Team         @relation("Home", fields: [homeTeamId], references: [id], onUpdate: Restrict)
+  awayTeam   Team         @relation("Away", fields: [awayTeamId], references: [id], onUpdate: Restrict)
   format     MatchFormat
-  venue      String      @db.VarChar(120)
-  startsAt   DateTime    @db.Timestamptz(3)
-  cancelled  Boolean     @default(false)
+  venue      String       @db.VarChar(120)
+  startsAt   DateTime     @db.Timestamptz(3)
+  cancelled  Boolean      @default(false)
+  setups     MatchSetup[]
 
   @@index([startsAt])
   @@index([homeTeamId, startsAt])
   @@index([awayTeamId, startsAt])
+}
+
+enum TossDecision {
+  BAT
+  BOWL
+}
+
+model MatchSetup {
+  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  matchId      String          @db.Uuid
+  match        Match           @relation(fields: [matchId], references: [id], onUpdate: Restrict)
+  version      Int
+  createdAt    DateTime        @default(now()) @db.Timestamptz(3)
+  tossWinnerId String?         @db.Uuid
+  tossWinner   Team?           @relation(fields: [tossWinnerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  decision     TossDecision?
+  members      PlayingMember[]
+  innings      Innings[]
+
+  @@unique([matchId, version])
+}
+
+model PlayingMember {
+  setupId  String     @db.Uuid
+  setup    MatchSetup @relation(fields: [setupId], references: [id], onUpdate: Restrict)
+  playerId String     @db.Uuid
+  player   Player     @relation(fields: [playerId], references: [id], onUpdate: Restrict)
+  teamId   String     @db.Uuid
+  team     Team       @relation(fields: [teamId], references: [id], onUpdate: Restrict)
+
+  @@id([setupId, playerId])
+}
+
+model Innings {
+  id            String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  setupId       String     @db.Uuid
+  setup         MatchSetup @relation(fields: [setupId], references: [id], onUpdate: Restrict)
+  number        Int
+  battingTeamId String     @db.Uuid
+  battingTeam   Team       @relation("Batting", fields: [battingTeamId], references: [id], onUpdate: Restrict)
+  bowlingTeamId String     @db.Uuid
+  bowlingTeam   Team       @relation("Bowling", fields: [bowlingTeamId], references: [id], onUpdate: Restrict)
+  overLimit     Int?
+  strikerId     String     @db.Uuid
+  striker       Player     @relation("Striker", fields: [strikerId], references: [id], onUpdate: Restrict)
+  nonStrikerId  String     @db.Uuid
+  nonStriker    Player     @relation("Partner", fields: [nonStrikerId], references: [id], onUpdate: Restrict)
+  bowlerId      String     @db.Uuid
+  bowler        Player     @relation("FirstBowler", fields: [bowlerId], references: [id], onUpdate: Restrict)
+
+  @@unique([setupId, number])
 }

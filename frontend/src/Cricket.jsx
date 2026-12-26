@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowRight, CalendarDays, CircleUserRound, MapPin, Pencil, Plus, Search, Shield, UsersRound } from 'lucide-react'
+import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { ArrowRight, CalendarDays, CircleUserRound, LayoutDashboard, MapPin, Pencil, Plus, Search, Shield, UsersRound } from 'lucide-react'
 import { getToken, saveToken } from './auth'
 import CricketEditor from './CricketEditor'
 import './cricket.css'
+import AdminDashboard from './AdminDashboard'
+import MatchSetup from './MatchSetup'
+import './admin.css'
 
 const roles = {
   BATTER: 'Batter', BOWLER: 'Bowler', ALL_ROUNDER: 'All-rounder', WICKET_KEEPER: 'Wicket-keeper',
@@ -53,12 +56,26 @@ function Player({ player }) {
   </>
 }
 
-function Match({ match }) {
+function Match({ match, admin, players }) {
+  const { toss, homeXI, awayXI, opening } = match.setup
+  const names = ids => players.filter(p => ids.includes(p.id)).map(p => p.name).join(', ')
+  const winner = toss?.winnerId === match.homeTeamId ? match.homeTeam : match.awayTeam
   return <>
     <span className="format">{match.format === 'TEST' ? 'Test' : match.format}</span>
     <time dateTime={match.startsAt}>{dateFormat.format(new Date(match.startsAt))}</time>
     <h2>{match.homeTeam.name} <small>vs</small> {match.awayTeam.name}</h2>
     <span className="meta"><MapPin />{match.venue}</span>
+    {!match.cancelled && <>
+      {toss && <p>{winner.name} won the toss and chose to {toss.decision.toLowerCase()}.</p>}
+      {homeXI.length === 11 && awayXI.length === 11 && <details className="match-summary">
+        <summary>Playing XIs</summary>
+        <p><b>{match.homeTeam.name}</b> · {names(homeXI)}</p>
+        <p><b>{match.awayTeam.name}</b> · {names(awayXI)}</p>
+        {opening && <p>Opening batters · {names([opening.strikerId, opening.nonStrikerId])}<br />
+          Opening bowler · {names([opening.bowlerId])}</p>}
+      </details>}
+      {admin && <Link className="setup-link" to={'/admin/matches/' + match.id}>Match setup <ArrowRight /></Link>}
+    </>}
   </>
 }
 
@@ -66,7 +83,14 @@ function Directory({ section, data, admin, refresh, expired }) {
   const [params, setParams] = useSearchParams()
   const teamId = params.get('teamId') || ''
   const [search, setSearch] = useState('')
-  const [filter, setFilter] = useState('')
+  const filter = params.get(section === 'players' ? 'role' : 'status') || ''
+  function setFilter(value) {
+    const key = section === 'players' ? 'role' : 'status'
+    const next = new URLSearchParams(params)
+    if (value) next.set(key, value)
+    else next.delete(key)
+    setParams(next)
+  }
   const [archived, setArchived] = useState(false)
   const [editor, setEditor] = useState(null)
   const [now, setNow] = useState(Date.now)
@@ -84,7 +108,7 @@ function Directory({ section, data, admin, refresh, expired }) {
     if (section === 'players' && filter && row.role !== filter) return false
     if (section === 'matches' && filter) {
       const status = row.cancelled ? 'cancelled' : Date.parse(row.startsAt) < now ? 'past' : 'upcoming'
-      if (status !== filter) return false
+      if (filter === 'ready' ? row.setup.stage !== 'READY' : status !== filter) return false
     }
     const words = [row.name, row.code, row.city, row.venue, row.format, row.jerseyNumber,
       row.team?.name, row.team?.code, row.homeTeam?.name, row.awayTeam?.name, row.homeTeam?.code, row.awayTeam?.code]
@@ -132,6 +156,7 @@ function Directory({ section, data, admin, refresh, expired }) {
       </select>}
       {section === 'matches' && <select aria-label="Status" value={filter} onChange={e => setFilter(e.target.value)}>
         <option value="">All matches</option><option value="upcoming">Upcoming</option>
+        <option value="ready">Ready to score</option>
         <option value="past">Past start time</option><option value="cancelled">Cancelled</option>
       </select>}
       {admin && section !== 'matches' && <select aria-label="Visibility" value={archived ? 'archived' : 'active'}
@@ -144,7 +169,8 @@ function Directory({ section, data, admin, refresh, expired }) {
         {admin && <button className="icon-btn edit" aria-label={'Edit ' + (row.name || row.homeTeam.name + ' vs ' + row.awayTeam.name)}
           onClick={() => setEditor(row)}><Pencil /></button>}
         {row.cancelled && <strong className="cancelled">Cancelled</strong>}
-        {section === 'teams' ? <Team team={row} /> : section === 'players' ? <Player player={row} /> : <Match match={row} />}
+        {section === 'teams' ? <Team team={row} /> : section === 'players' ? <Player player={row} /> :
+          <Match match={row} admin={admin} players={data.players} />}
       </article>)}
     </div>
     {!items.length && <div className="empty-list">
@@ -158,12 +184,31 @@ function Directory({ section, data, admin, refresh, expired }) {
   </>
 }
 
-export default function Cricket({ section, user }) {
+export default function Cricket({ section, user, logout, busy }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
   const navigate = useNavigate()
+  const { matchId } = useParams()
   const admin = user.role === 'ADMIN'
+  const dashboard = section === 'admin'
+  const match = data?.matches.find(item => item.id === matchId)
+
+  async function saveSetup(body) {
+    try {
+      const result = await request('matches/' + matchId + '/setup', { method: 'PUT', body: JSON.stringify(body) })
+      setData(previous => ({
+        ...previous, matches: previous.matches.map(row => row.id === matchId ? result.match : row),
+      }))
+    } catch (err) {
+      if (err.status === 401) {
+        saveToken(null)
+        navigate('/login', { replace: true })
+      } else if (err.status === 403) {
+        navigate('/account', { replace: true })
+      } else throw err
+    }
+  }
 
   function refresh() {
     setError('')
@@ -189,13 +234,14 @@ export default function Cricket({ section, user }) {
 
   return (
     <div className="cricket">
-      <title>{tabs[section].name} | Krikbuzz Live</title>
+      <title>{dashboard ? 'Admin dashboard' : tabs[section].name} | Krikbuzz Live</title>
       <header>
         <div className="cricket-bar">
           <Link to="/teams" className="brand"><img src="/ball.svg" alt="" width="38" height="38" />Krikbuzz <span>Live</span></Link>
           <nav aria-label="Cricket">
             {Object.entries(tabs).map(([key, tab]) =>
               <NavLink key={key} to={'/' + key}><tab.icon />{tab.name}</NavLink>)}
+            {admin && <NavLink to="/admin"><LayoutDashboard />Admin</NavLink>}
           </nav>
           <Link className="profile-link" to="/account"><CircleUserRound /> Account</Link>
         </div>
@@ -203,7 +249,12 @@ export default function Cricket({ section, user }) {
       <main>
         {error && <div role="alert">{error} <button className="green-btn" onClick={refresh}>Retry</button></div>}
         {!data && !error && <p role="status">Loading {section}…</p>}
-        {data && <Directory key={section} section={section} data={data} admin={admin} refresh={refresh}
+        {data && dashboard && !matchId && <AdminDashboard data={data} logout={logout} busy={busy} />}
+        {data && dashboard && matchId && (match
+          ? <MatchSetup key={match.id + ':' + match.setup.version} match={match} players={data.players}
+            roles={roles} save={saveSetup} />
+          : <p role="alert">Fixture not found. <Link to="/admin">Back to dashboard</Link></p>)}
+        {data && !dashboard && <Directory key={section} section={section} data={data} admin={admin} refresh={refresh}
           expired={() => { saveToken(null); navigate('/login', { replace: true }) }} />}
       </main>
     </div>

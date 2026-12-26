@@ -1,0 +1,151 @@
+.cricket .quiet-action, .squad-tools button, .setup-actions button[type=button] {
+  padding: 6px;
+  color: var(--green);
+  background: none;
+  font-weight: 750;
+}
+.cricket .quiet-action:hover, .squad-tools button:hover, .match-setup a:hover { text-decoration: underline; }
+.cricket .metrics, .squad-columns { display: grid; gap: 16px; margin: 30px 0; }
+.cricket .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cricket .metric {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  color: #163e35;
+  border-radius: 16px;
+  padding: 20px;
+  background: white;
+  border: 1px solid var(--line);
+}
+.metric b { font-size: 34px; letter-spacing: -.04em; }
+.metric svg:last-child { justify-self: end; }
+.metric span { font-size: 14px; }
+.cricket .metric:last-child { background: #054337; color: #dbff9a; }
+.cricket .metric:hover { border-color: #009469; box-shadow: 0 4px 15px #0052390c; }
+.fixture-panel, .setup-box, .squad-panel {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.fixture-panel { overflow: hidden; }
+.fixture-heading, .fixture-row, .squad-title, .squad-tools, .setup-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.fixture-heading, .fixture-row, .cricket .fixture-footer { padding: 18px 24px; }
+.fixture-row, .cricket .fixture-footer { border-top: 1px solid var(--line); }
+.fixture-row { display: grid; grid-template-columns: minmax(0,1fr) 155px 130px; }
+.fixture-row strong { font-size: 17px; }
+.fixture-row small { font-weight: 500; color: #61776c; }
+.fixture-row p { font-size: 14px; }
+.fixture-row a { justify-self: end; }
+.step-label {
+  justify-self: start;
+  background: #edf3fc;
+  color: #224e91;
+  border-radius: 18px;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 750;
+}
+.step-label.READY { background: #e1f8da; color: #166534; }
+.step-label.REVIEW, .step-label.CANCELLED { background: #fff1db; color: #88400e; }
+.cricket .fixture-footer { width: 100%; justify-content: center; background: #fafffc; }
+.no-fixtures { text-align: center; padding: 42px 18px; border-top: 1px solid var(--line); }
+.no-fixtures svg, .ready-summary > svg { width: 42px; height: 42px; margin-bottom: 12px; color: var(--green); }
+.match-summary { width: 100%; overflow-wrap: anywhere; font-size: 14px; }
+.match-summary summary { cursor: pointer; color: var(--green); font-weight: 800; }
+.cricket-card .setup-link { margin-top: auto; padding-top: 10px; }
+.match-setup { max-width: 990px; margin: auto; }
+.setup-heading {
+  margin-top: 18px;
+  background: radial-gradient(ellipse at 90% 100%, #116653, transparent 52%), #05372f;
+  color: white;
+  border-radius: 20px;
+  padding: 27px 32px;
+  overflow-wrap: anywhere;
+}
+.setup-heading span { color: #cdf77e; font-size: 14px; font-weight: 800; }
+.cricket .setup-heading h1 { font-size: clamp(26px, 3vw, 37px); margin-top: 7px; }
+.setup-heading small { font-size: .6em; font-weight: 500; }
+.cricket .setup-heading p { color: #d1eee1; font-size: 14px; }
+.cricket .setup-steps {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 26px 0;
+}
+.setup-steps button {
+  color: var(--green);
+  font-weight: 800;
+  background: transparent;
+  padding: 10px 0;
+  border-radius: 10px;
+}
+.setup-steps span {
+  width: 25px;
+  height: 25px;
+  display: grid;
+  place-content: center;
+  background: #d6eee2;
+  border-radius: 50%;
+  font-size: 13px;
+}
+.setup-steps button:disabled { opacity: 1; cursor: default; color: #687b70; }
+.setup-steps button[aria-current] { color: #004936; background: #daefe4; }
+.setup-steps button[aria-current] span { background: var(--green); color: white; }
+.setup-steps button:enabled:hover { background: #e3f4ed; }
+.squad-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+.squad-panel { padding: 20px; }
+.squad-title strong { white-space: nowrap; color: #62746c; }
+.squad-title .complete { color: var(--green); }
+.squad-tools { margin: 10px 0; font-size: 14px; gap: 4px; flex-wrap: wrap; }
+.squad-tools a { margin-right: auto; }
+.cricket .squad-warning { background: #fff1db; padding: 12px 14px; color: #88400e; border-radius: 8px; margin-bottom: 14px; }
+.member {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 11px 8px;
+  font-size: 14px;
+  font-weight: 750;
+  border-top: 1px solid #ebf1ef;
+  cursor: pointer;
+}
+.member small { color: #536961; font-weight: 600; }
+.member.chosen { background: #edfaf0; }
+.member input, .setup-box input { width: 18px; height: 18px; accent-color: var(--green); margin: 0; }
+.setup-box { max-width: 580px; margin: auto; padding: 28px; }
+.setup-pick { display: grid; gap: 6px; margin-top: 20px; font-weight: 750; }
+.setup-pick select { width: 100%; font-size: 16px; }
+.setup-box fieldset { padding: 0; margin: 18px 0; border: none; }
+.setup-box legend { margin-bottom: 10px; font-weight: 750; }
+.setup-box fieldset label { display: inline-flex; gap: 8px; align-items: center; margin-right: 22px; cursor: pointer; }
+.setup-actions { justify-content: center; flex-wrap: wrap; margin-top: 22px; }
+.setup-actions p { flex-basis: 100%; text-align: center; }
+.ready-summary dl { display: grid; grid-template-columns: auto 1fr; gap: 12px; margin: 24px 0; }
+.ready-summary dt { color: #536961; }
+.ready-summary dd { font-weight: 800; margin: 0; }
+@media (max-width: 850px) {
+  .cricket .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .fixture-row { grid-template-columns: 1fr auto; }
+  .fixture-row > div { grid-column: 1 / -1; }
+  .squad-columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 620px) {
+  .cricket header nav a svg { display: none; }
+  .cricket .metric, .fixture-row, .fixture-heading, .squad-panel, .setup-box { padding: 15px; }
+  .metric span { font-size: 13px; }
+  .metric b { font-size: 26px; }
+  .fixture-heading { flex-wrap: wrap; }
+  .fixture-heading select { width: 100%; }
+  .setup-heading { padding: 20px; }
+  .cricket .setup-steps { gap: 4px; margin: 18px 0; }
+  .setup-steps button { flex-direction: column; font-size: 12px; }
+  .member { gap: 6px; font-size: 13px; }
+  .setup-actions .green-btn { width: 100%; }
+}

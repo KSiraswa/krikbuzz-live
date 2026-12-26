@@ -101,3 +101,38 @@ player or team. Admins can find archived entries using the visibility filter
 or `?includeArchived=true`. Move or archive active players and cancel upcoming
 matches before archiving a team. Toggle **Cancelled** on a fixture to cancel
 or reinstate it. These actions retain the records.
+
+## Match preparation
+
+Open `/admin` with an Admin account. The dashboard links to the team, player
+and fixture directories and filters fixtures by preparation stage. Use
+**Open setup** on an active fixture to visit `/admin/matches/:matchId`.
+
+1. Select exactly 11 active players from each participating team. Use
+   **Manage squad** if a side has fewer than 11 available.
+2. Record which team won the toss and chose to bat or bowl.
+3. Select two different opening batters and a bowler from the opposing XI.
+   The server determines the batting and bowling teams and over limit.
+4. **Ready to score** confirms first-innings preparation. Live scoring and
+   transitions to subsequent innings are separate work.
+
+The match list and `GET /api/matches/:id/setup` return the current
+`match.setup` to authenticated users. Fans can expand **Playing XIs** on
+the matches page. Setup stages are `SCHEDULED`, `LINEUPS`, `TOSS`, `READY`,
+`REVIEW` and `CANCELLED`.
+
+Admin clients save a complete revision with `PUT /api/matches/:id/setup`.
+
+| Field | Value |
+| --- | --- |
+| `version` | Current setup version from the server, initially zero |
+| `homeXI`, `awayXI` | Arrays of 11 distinct player IDs for the respective teams |
+| `toss` | Optional object containing `winnerId` and `decision` of `BAT` or `BOWL` |
+| `opening` | Optional object containing `strikerId`, `nonStrikerId` and `bowlerId`. Requires the toss |
+
+Omitting the toss or opening reopens the corresponding step. Each save
+creates a new revision and retains the preceding one. A stale version
+returns HTTP 409. Reload before retrying. Changing the participants or
+format starts a fresh setup. Rescheduling keeps the saved selections.
+Transferred or archived players are excluded from the current XI and the
+fixture needs review. Cancelled fixtures cannot be prepared.

@@ -162,15 +162,15 @@ function ProtectedPage({ admin = false, section }) {
   }
 
   if (section && user) {
-    return <Cricket section={section} user={user} />
+    return <Cricket section={section} user={user} logout={logout} busy={busy} />
   }
 
   return (
     <Layout>
-      <title>{admin ? 'Admin' : 'Account'} | Krikbuzz Live</title>
+      <title>Account | Krikbuzz Live</title>
       {!user && !error && <p role="status">Checking your session…</p>}
       {user && <>
-        <h1>{admin ? 'Admin access' : 'Your account'}</h1>
+        <h1>Your account</h1>
         <p>Signed in to Krikbuzz Live</p>
         <dl>
           <dt>Name</dt><dd>{user.name}</dd>
@@ -178,9 +178,7 @@ function ProtectedPage({ admin = false, section }) {
           <dt>Role</dt><dd>{user.role === 'ADMIN' ? 'Admin' : 'Fan'}</dd>
         </dl>
         <p className="cricket-link"><Link to="/teams">Explore cricket <ArrowRight /></Link></p>
-        {user.role === 'ADMIN' && <Link to={admin ? '/account' : '/admin'}>
-          {admin ? 'Back to account' : 'Open admin page'}
-        </Link>}
+        {user.role === 'ADMIN' && <Link to="/admin">Open admin page</Link>}
       </>}
       {error && <p role="alert">{error}</p>}
       {!user && error && <button className="retry" onClick={() => location.reload()}>Retry</button>}
@@ -198,7 +196,8 @@ export default function AuthApp() {
       <Route path="/signup" element={<AuthForm key="signup" signup />} />
       <Route path="/register" element={<Navigate to="/signup" replace />} />
       <Route path="/account" element={<ProtectedPage key="account" />} />
-      <Route path="/admin" element={<ProtectedPage key="admin" admin />} />
+      <Route path="/admin" element={<ProtectedPage key="admin" admin section="admin" />} />
+      <Route path="/admin/matches/:matchId" element={<ProtectedPage key="admin" admin section="admin" />} />
       {['teams', 'players', 'matches'].map(section => (
         <Route key={section} path={'/' + section} element={<ProtectedPage key="cricket" section={section} />} />
       ))}
