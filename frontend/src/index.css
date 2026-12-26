@@ -1,4 +1,4 @@
-:root {
+.starter {
   --text: #6b6375;
   --text-h: #08060d;
   --bg: #fff;
@@ -31,7 +31,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  .starter {
     --text: #9ca3af;
     --text-h: #f3f4f6;
     --bg: #16171d;
@@ -54,7 +54,7 @@ body {
   margin: 0;
 }
 
-#root {
+.starter {
   width: 1126px;
   max-width: 100%;
   margin: 0 auto;
@@ -66,14 +66,14 @@ body {
   box-sizing: border-box;
 }
 
-h1,
-h2 {
+.starter h1,
+.starter h2 {
   font-family: var(--heading);
   font-weight: 500;
   color: var(--text-h);
 }
 
-h1 {
+.starter h1 {
   font-size: 56px;
   letter-spacing: -1.68px;
   margin: 32px 0;
@@ -82,7 +82,7 @@ h1 {
     margin: 20px 0;
   }
 }
-h2 {
+.starter h2 {
   font-size: 24px;
   line-height: 118%;
   letter-spacing: -0.24px;
@@ -91,11 +91,11 @@ h2 {
     font-size: 20px;
   }
 }
-p {
+.starter p {
   margin: 0;
 }
 
-code,
+.starter code,
 .counter {
   font-family: var(--mono);
   display: inline-flex;
@@ -103,7 +103,7 @@ code,
   color: var(--text-h);
 }
 
-code {
+.starter code {
   font-size: 15px;
   line-height: 135%;
   padding: 4px 8px;

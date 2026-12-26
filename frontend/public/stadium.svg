@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 540" preserveAspectRatio="xMidYMax slice">
+  <defs>
+    <radialGradient id="glow">
+      <stop stop-color="#afffec" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#90ffe6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="track" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#a6ff4b" stop-opacity="0"/>
+      <stop offset="1" stop-color="#ccff73"/>
+    </linearGradient>
+    <linearGradient id="ground" x2="0" y2="1">
+      <stop stop-color="#5ad17f"/>
+      <stop offset="1" stop-color="#063634"/>
+    </linearGradient>
+    <radialGradient id="leather" cx=".68" cy=".24" r=".8">
+      <stop stop-color="#ff8b79"/>
+      <stop offset=".32" stop-color="#ff463c"/>
+      <stop offset=".65" stop-color="#d81927"/>
+      <stop offset=".92" stop-color="#840d26"/>
+      <stop offset="1" stop-color="#550b21"/>
+    </radialGradient>
+    <pattern id="stands" width="37" height="18" patternUnits="userSpaceOnUse">
+      <path fill="#073936" d="M0 0h37v18H0z"/>
+      <path stroke="#d9ffcc" opacity=".6" stroke-width="2" d="M2 2h3m8 6h2m14-4h4m-15 9h3M6 16h3"/>
+      <path stroke="#2b8e7c" stroke-width="3" d="M4 10h3m12-7h6m5 9h6m-25-8h2"/>
+    </pattern>
+    <pattern id="bulbs" width="11" height="11" patternUnits="userSpaceOnUse">
+      <rect width="8" height="8" rx="1.5" fill="#ebffee"/>
+    </pattern>
+    <g id="tower">
+      <path d="M-4 0h8l5 220H-9z" fill="#042f2a"/>
+      <path d="M-40 12 0 55l40-43" stroke="#052f2a" stroke-width="4" fill="none"/>
+      <rect x="-51" y="-24" width="102" height="48" rx="3" fill="#063c34"/>
+      <rect x="-49" y="-22" width="98" height="44" fill="url(#bulbs)"/>
+      <ellipse rx="130" ry="105" fill="url(#glow)"/>
+    </g>
+    <path id="seam" d="M0-110C-68-85-68 85 0 110"/>
+    <clipPath id="circle"><circle r="110"/></clipPath>
+  </defs>
+  <g fill="none" stroke="#7bffdd" opacity=".2">
+    <circle cx="448" cy="210" r="159" stroke-dasharray="4 8"/>
+    <circle cx="448" cy="210" r="192"/>
+    <circle cx="448" cy="210" r="310" stroke-dasharray="1 14" stroke-width="3"/>
+    <path d="M0 98 700 367M0 273 700 48"/>
+  </g>
+  <path fill="#93fff1" opacity=".06" d="M50 213 700 330v150L50 213M665 173 0 305v184L665 173"/>
+  <use href="#tower" transform="translate(80 211) rotate(14)"/>
+  <use href="#tower" transform="translate(644 186) rotate(-16) scale(1.1)"/>
+  <use href="#tower" transform="translate(235 337) rotate(6) scale(.46)"/>
+  <path fill="url(#stands)" stroke="#1d645c" stroke-width="6" d="M-20 316Q320 480 720 309V550H-20Z"/>
+  <path fill="none" stroke="#042724" stroke-width="13" d="M-20 367Q320 508 720 358"/>
+  <path fill="none" stroke="#44c7a3" stroke-width="3" d="M-20 315Q320 479 720 308M-20 370Q320 511 720 361"/>
+  <path fill="none" stroke="#ebffe7" stroke-width="5" stroke-dasharray="11 7" d="M-20 304Q320 468 720 297"/>
+  <ellipse cx="350" cy="535" rx="530" ry="86" fill="url(#ground)" stroke="#0e6254" stroke-width="14"/>
+  <ellipse cx="350" cy="560" rx="458" ry="96" fill="none" stroke="#e4ffa8" stroke-width="2"/>
+  <path fill="#052f2c" opacity=".2" d="m-61 552 256-96h32L79 552zm269 0 65-102h37l-25 102zm560 0-256-96h-32l148 96zm-269 0-65-102h-37l25 102z"/>
+  <g transform="rotate(-29 448 210)">
+    <path fill="url(#track)" opacity=".9" d="M-250 227 438 107v204Z"/>
+    <path fill="#0d8364" d="m-128 293 502-75-13 24zm-80-117 573-53-41 20z"/>
+    <path fill="#d5ff72" d="M-210 128 379 99l-28 11zm134 178 452-8 28 14zM21 192l329-35-9 14z"/>
+    <path stroke="#eafdc0" stroke-width="2" d="m211 96 143-10M33 259l163-18m86 83 111-4"/>
+  </g>
+  <g fill="#d5ff7b">
+    <path d="m268 196 22-14-5 13zm35 126 28-9-14 12zm230-251 14-31 5 14zM586 243l30 8-12 5z"/>
+    <circle cx="282" cy="257" r="4"/><circle cx="549" cy="313" r="5"/>
+    <circle cx="176" cy="299" r="3"/><circle cx="577" cy="116" r="3"/>
+  </g>
+  <g transform="translate(448 210) rotate(32)">
+    <circle r="115" fill="#132025" opacity=".36"/>
+    <circle r="110" fill="url(#leather)"/>
+    <g clip-path="url(#circle)" fill="none">
+      <circle cx="3" cy="-5" r="110" stroke="#ff9981" opacity=".47" stroke-width="5"/>
+      <path d="M-130 34Q-45 104 108 32Q80 151-80 124Z" fill="#4c0517" opacity=".18"/>
+      <ellipse cx="36" cy="-64" rx="36" ry="18" fill="#ffdec1" opacity=".23"/>
+      <g stroke-linecap="round">
+        <use href="#seam" x="19" stroke="#7b0a19" stroke-width="10"/>
+        <use href="#seam" x="21" stroke="#ff826c" stroke-width="3"/>
+        <g stroke="#710b20" stroke-width="5" stroke-dasharray="6 7">
+          <use href="#seam" x="2"/><use href="#seam" x="10"/>
+          <use href="#seam" x="30"/><use href="#seam" x="38"/>
+        </g>
+        <g stroke="#ffe3af" stroke-width="3.5" stroke-dasharray="6 7">
+          <use href="#seam"/><use href="#seam" x="8"/>
+          <use href="#seam" x="28"/><use href="#seam" x="36"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

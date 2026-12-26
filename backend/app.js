@@ -1,0 +1,27 @@
+const express = require("express");
+const cors = require("cors");
+const { createAuth } = require("./auth");
+
+function createApp(config) {
+    const app = express();
+    app.disable("x-powered-by");
+    app.use(cors());
+    app.get("/api/health", (req, res) => res.json({ status: "ok" }));
+
+    app.use("/api/auth", (req, res, next) => {
+        res.set("Cache-Control", "no-store");
+        next();
+    }, express.json({ limit: "8kb" }), createAuth(config));
+
+    // Never return parser input, database details or stack traces to clients.
+    app.use((error, req, res, next) => {
+        if (res.headersSent) return next(error);
+        if (error.status === 413) return res.status(413).json({ error: "Request too large." });
+        if (error.status === 415) return res.status(415).json({ error: "Unsupported encoding." });
+        if (error.status === 400) return res.status(400).json({ error: "Invalid request body." });
+        res.status(500).json({ error: "Unable to complete the request. Please try again." });
+    });
+    return app;
+}
+
+module.exports = { createApp };
