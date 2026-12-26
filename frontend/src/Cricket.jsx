@@ -1,0 +1,211 @@
+import { useEffect, useState } from 'react'
+import { Link, NavLink, useNavigate, useSearchParams } from 'react-router-dom'
+import { ArrowRight, CalendarDays, CircleUserRound, MapPin, Pencil, Plus, Search, Shield, UsersRound } from 'lucide-react'
+import { getToken, saveToken } from './auth'
+import CricketEditor from './CricketEditor'
+import './cricket.css'
+
+const roles = {
+  BATTER: 'Batter', BOWLER: 'Bowler', ALL_ROUNDER: 'All-rounder', WICKET_KEEPER: 'Wicket-keeper',
+}
+const tabs = {
+  teams: { name: 'Teams', icon: Shield, action: 'Add team', hint: 'Explore each club and its squad.' },
+  players: { name: 'Players', icon: UsersRound, action: 'Add player', hint: 'Browse the squads by team and playing role.' },
+  matches: { name: 'Matches', icon: CalendarDays, action: 'Schedule match', hint: 'All start times are shown in your local time zone.' },
+}
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+async function request(path, options = {}) {
+  const response = await fetch('/api/' + path, {
+    ...options,
+    signal: AbortSignal.any([AbortSignal.timeout(30000), ...(options.signal ? [options.signal] : [])]),
+    headers: { Authorization: 'Bearer ' + getToken(), 'Content-Type': 'application/json' },
+  })
+  const result = await response.json().catch(() => null)
+  if (!response.ok || !result) {
+    const error = new Error(result?.error || 'Could not reach the cricket service.')
+    error.status = response.status
+    throw error
+  }
+  return result
+}
+
+function Team({ team }) {
+  return <>
+    <div className="code-badge">{team.code}</div>
+    <h2>{team.name}</h2>
+    <span className="meta"><MapPin />{team.city}</span>
+    <div className="squad-links">
+      <Link to={'/players?teamId=' + team.id}>{team._count.players} players <ArrowRight /></Link>
+      <Link to={'/matches?teamId=' + team.id}>Matches <ArrowRight /></Link>
+    </div>
+  </>
+}
+
+function Player({ player }) {
+  return <>
+    <div className="jersey">{player.jerseyNumber != null ? '#' + player.jerseyNumber : <UsersRound />}</div>
+    <h2>{player.name}</h2>
+    <span className="meta">{roles[player.role]}</span>
+    <Link className="squad-links" to={'/players?teamId=' + player.teamId}>
+      <Shield />{player.team.name}
+    </Link>
+  </>
+}
+
+function Match({ match }) {
+  return <>
+    <span className="format">{match.format === 'TEST' ? 'Test' : match.format}</span>
+    <time dateTime={match.startsAt}>{dateFormat.format(new Date(match.startsAt))}</time>
+    <h2>{match.homeTeam.name} <small>vs</small> {match.awayTeam.name}</h2>
+    <span className="meta"><MapPin />{match.venue}</span>
+  </>
+}
+
+function Directory({ section, data, admin, refresh, expired }) {
+  const [params, setParams] = useSearchParams()
+  const teamId = params.get('teamId') || ''
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState('')
+  const [archived, setArchived] = useState(false)
+  const [editor, setEditor] = useState(null)
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (section !== 'matches') return
+    const timer = setInterval(() => setNow(Date.now()), 30000)
+    return () => clearInterval(timer)
+  }, [section])
+  const tab = tabs[section]
+  const active = data.teams.filter(team => !team.archived)
+  const missingTeams = (section === 'players' && !active.length) || (section === 'matches' && active.length < 2)
+  const items = data[section].filter(row => {
+    if (section !== 'matches' && row.archived !== archived) return false
+    if (teamId && ![row.teamId, row.homeTeamId, row.awayTeamId].includes(teamId)) return false
+    if (section === 'players' && filter && row.role !== filter) return false
+    if (section === 'matches' && filter) {
+      const status = row.cancelled ? 'cancelled' : Date.parse(row.startsAt) < now ? 'past' : 'upcoming'
+      if (status !== filter) return false
+    }
+    const words = [row.name, row.code, row.city, row.venue, row.format, row.jerseyNumber,
+      row.team?.name, row.team?.code, row.homeTeam?.name, row.awayTeam?.name, row.homeTeam?.code, row.awayTeam?.code]
+    return words.join(' ').toLowerCase().includes(search.toLowerCase().trim())
+  })
+
+  async function save(body) {
+    try {
+      await request(section + (editor.id ? '/' + editor.id : ''), {
+        method: editor.id ? 'PATCH' : 'POST', body: JSON.stringify(body),
+      })
+      setEditor(null)
+      refresh()
+    } catch (error) {
+      if (error.status === 401) expired()
+      else throw error
+    }
+  }
+
+  return <>
+    <div className="directory-heading">
+      <div><h1>{tab.name}</h1><p>{tab.hint}</p></div>
+      {admin && (missingTeams ? <Link className="green-btn" to="/teams">Manage teams <ArrowRight /></Link>
+        : <button className="green-btn" onClick={() => setEditor({
+          ...(active.some(team => team.id === teamId) && { teamId, homeTeamId: teamId }),
+        })}><Plus />{tab.action}</button>)}
+    </div>
+    {admin && missingTeams && <p className="notice">
+      {section === 'players' ? 'Add an active team to start a squad.' : 'Add at least two active teams to schedule a match.'}
+    </p>}
+    <div className="filters">
+      <label className="directory-search">
+        <Search />
+        <input type="search" placeholder={'Search ' + section} aria-label={'Search ' + section}
+          value={search} onChange={e => setSearch(e.target.value)} />
+      </label>
+      {section !== 'teams' && <select aria-label="Team" value={teamId}
+        onChange={e => setParams(e.target.value ? { teamId: e.target.value } : {})}>
+        <option value="">All teams</option>
+        {data.teams.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}
+      </select>}
+      {section === 'players' && <select aria-label="Role" value={filter} onChange={e => setFilter(e.target.value)}>
+        <option value="">All roles</option>
+        {Object.entries(roles).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+      </select>}
+      {section === 'matches' && <select aria-label="Status" value={filter} onChange={e => setFilter(e.target.value)}>
+        <option value="">All matches</option><option value="upcoming">Upcoming</option>
+        <option value="past">Past start time</option><option value="cancelled">Cancelled</option>
+      </select>}
+      {admin && section !== 'matches' && <select aria-label="Visibility" value={archived ? 'archived' : 'active'}
+        onChange={e => setArchived(e.target.value === 'archived')}>
+        <option value="active">Active</option><option value="archived">Archived</option>
+      </select>}
+    </div>
+    <div className="directory-list">
+      {items.map(row => <article className="cricket-card" key={row.id}>
+        {admin && <button className="icon-btn edit" aria-label={'Edit ' + (row.name || row.homeTeam.name + ' vs ' + row.awayTeam.name)}
+          onClick={() => setEditor(row)}><Pencil /></button>}
+        {row.cancelled && <strong className="cancelled">Cancelled</strong>}
+        {section === 'teams' ? <Team team={row} /> : section === 'players' ? <Player player={row} /> : <Match match={row} />}
+      </article>)}
+    </div>
+    {!items.length && <div className="empty-list">
+      <tab.icon />
+      <h2>{search || teamId || filter || archived ? 'No matching ' + section : 'No ' + section + ' yet'}</h2>
+      <p>{search || teamId || filter || archived ? 'Try another search or filter.'
+        : admin && !missingTeams ? 'Use “' + tab.action + '” to get started.' : 'Check back for updates.'}</p>
+    </div>}
+    {editor && <CricketEditor section={section} record={editor} teams={data.teams}
+      roles={roles} onClose={() => setEditor(null)} onSave={save} />}
+  </>
+}
+
+export default function Cricket({ section, user }) {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [revision, setRevision] = useState(0)
+  const navigate = useNavigate()
+  const admin = user.role === 'ADMIN'
+
+  function refresh() {
+    setError('')
+    setRevision(value => value + 1)
+  }
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const options = { signal: controller.signal }
+    const suffix = admin ? '?includeArchived=true' : ''
+    Promise.all([request('teams' + suffix, options), request('players' + suffix, options), request('matches', options)])
+      .then(parts => {
+        if (!controller.signal.aborted) setData(Object.assign({}, ...parts))
+      }).catch(err => {
+        if (controller.signal.aborted) return
+        if (err.status === 401) {
+          saveToken(null)
+          navigate('/login', { replace: true })
+        } else setError('Could not load cricket data. Please try again.')
+      })
+    return () => controller.abort()
+  }, [admin, revision, navigate])
+
+  return (
+    <div className="cricket">
+      <title>{tabs[section].name} | Krikbuzz Live</title>
+      <header>
+        <div className="cricket-bar">
+          <Link to="/teams" className="brand"><img src="/ball.svg" alt="" width="38" height="38" />Krikbuzz <span>Live</span></Link>
+          <nav aria-label="Cricket">
+            {Object.entries(tabs).map(([key, tab]) =>
+              <NavLink key={key} to={'/' + key}><tab.icon />{tab.name}</NavLink>)}
+          </nav>
+          <Link className="profile-link" to="/account"><CircleUserRound /> Account</Link>
+        </div>
+      </header>
+      <main>
+        {error && <div role="alert">{error} <button className="green-btn" onClick={refresh}>Retry</button></div>}
+        {!data && !error && <p role="status">Loading {section}…</p>}
+        {data && <Directory key={section} section={section} data={data} admin={admin} refresh={refresh}
+          expired={() => { saveToken(null); navigate('/login', { replace: true }) }} />}
+      </main>
+    </div>
+  )
+}

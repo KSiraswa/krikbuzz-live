@@ -8,8 +8,9 @@
     "db:check": "node scripts/check-db.js",
     "db:status": "node scripts/neon-migrate.js status",
     "db:deploy": "node scripts/neon-migrate.js deploy",
+    "admin:first": "node scripts/first-admin.js",
     "start": "node server.js",
-    "test": "node --test test/auth.test.js"
+    "test": "node --test --test-isolation=none test/*.test.js"
   },
   "keywords": [],
   "author": "",

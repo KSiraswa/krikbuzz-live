@@ -1,6 +1,7 @@
 const express = require("express");
 const cors = require("cors");
 const { createAuth } = require("./auth");
+const { createCricket } = require("./cricket");
 
 function createApp(config) {
     const app = express();
@@ -8,10 +9,13 @@ function createApp(config) {
     app.use(cors());
     app.get("/api/health", (req, res) => res.json({ status: "ok" }));
 
-    app.use("/api/auth", (req, res, next) => {
+    const auth = createAuth(config);
+    app.use("/api", (req, res, next) => {
         res.set("Cache-Control", "no-store");
         next();
-    }, express.json({ limit: "8kb" }), createAuth(config));
+    }, express.json({ limit: "8kb" }));
+    app.use("/api/auth", auth.router);
+    app.use("/api", auth.authenticate, createCricket(config.prisma));
 
     // Never return parser input, database details or stack traces to clients.
     app.use((error, req, res, next) => {

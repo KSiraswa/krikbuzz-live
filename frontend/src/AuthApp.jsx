@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, Eye, EyeOff, LockKeyhole, LogOut, Mail, UserRound } from 'lucide-react'
 import Starter from './App.jsx'
+import Cricket from './Cricket.jsx'
 import { authRequest, getToken, saveToken } from './auth'
 import '@fontsource-variable/manrope'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
@@ -105,7 +106,7 @@ function AuthForm({ signup = false }) {
   )
 }
 
-function ProtectedPage({ admin = false }) {
+function ProtectedPage({ admin = false, section }) {
   const [user, setUser] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -160,6 +161,10 @@ function ProtectedPage({ admin = false }) {
     navigate('/login', { replace: true, state: { notice } })
   }
 
+  if (section && user) {
+    return <Cricket section={section} user={user} />
+  }
+
   return (
     <Layout>
       <title>{admin ? 'Admin' : 'Account'} | Krikbuzz Live</title>
@@ -172,6 +177,7 @@ function ProtectedPage({ admin = false }) {
           <dt>Email</dt><dd>{user.email}</dd>
           <dt>Role</dt><dd>{user.role === 'ADMIN' ? 'Admin' : 'Fan'}</dd>
         </dl>
+        <p className="cricket-link"><Link to="/teams">Explore cricket <ArrowRight /></Link></p>
         {user.role === 'ADMIN' && <Link to={admin ? '/account' : '/admin'}>
           {admin ? 'Back to account' : 'Open admin page'}
         </Link>}
@@ -193,6 +199,9 @@ export default function AuthApp() {
       <Route path="/register" element={<Navigate to="/signup" replace />} />
       <Route path="/account" element={<ProtectedPage key="account" />} />
       <Route path="/admin" element={<ProtectedPage key="admin" admin />} />
+      {['teams', 'players', 'matches'].map(section => (
+        <Route key={section} path={'/' + section} element={<ProtectedPage key="cricket" section={section} />} />
+      ))}
       <Route path="/starter" element={<Starter />} />
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>

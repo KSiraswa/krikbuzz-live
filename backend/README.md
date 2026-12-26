@@ -62,3 +62,42 @@ request checks the database for the current role and active session.
 
 Run `npm test` after generating the Prisma client. Tests apply the checked-in
 migrations to a fresh in-memory PostgreSQL instance and never load Neon credentials.
+
+## Teams, players and fixtures
+
+Sign in and choose **Explore cricket** on the account page. Fans can search
+`/teams`, follow a squad link to `/players`, and filter `/matches` by team
+or status. Admins can create and edit records on these same pages.
+
+### First Admin
+
+1. Register your own account and confirm you can log in. Registration does
+   not verify email ownership, so use only an account you created and control.
+2. From a trusted terminal in `backend/`, run `npm run admin:first`. Ensure
+   the configured database is the one you intend to manage.
+3. Enter your registered email and type `GRANT` to confirm. Refresh the page.
+
+This command only works while the database has no Admin. It cannot create
+accounts or assign additional Admins. Public registration always grants Fan.
+
+### Cricket API
+
+Use the same Bearer token as for the account endpoints. All three collections
+support GET, GET by ID, Admin POST, and Admin PATCH by ID.
+
+| Collection | Fields for creating records |
+| --- | --- |
+| `/api/teams` | `name`, `city`, `code` (2–6 letters or digits) |
+| `/api/players` | `name`, `teamId`, `role`, optional `jerseyNumber` (0–999) |
+| `/api/matches` | `homeTeamId`, `awayTeamId`, `format`, `venue`, `startsAt` (ISO 8601 with time zone) |
+
+Player roles are `BATTER`, `BOWLER`, `ALL_ROUNDER`, and `WICKET_KEEPER`.
+Formats are `T10`, `T20`, `ODI`, and `TEST`. A team cannot occupy two
+fixtures at the same start time. No match duration is assumed.
+Use `?teamId=<uuid>` on players or matches to filter by team.
+
+Edit a player to transfer them. Toggle **Archived** to retire or restore a
+player or team. Admins can find archived entries using the visibility filter
+or `?includeArchived=true`. Move or archive active players and cancel upcoming
+matches before archiving a team. Toggle **Cancelled** on a fixture to cancel
+or reinstate it. These actions retain the records.

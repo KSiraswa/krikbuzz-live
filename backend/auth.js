@@ -145,7 +145,7 @@ function createAuth({ prisma, secret }) {
         });
         res.sendStatus(204);
     });
-    return router;
+    return { router, authenticate };
 }
 
-module.exports = { createAuth };
+module.exports = { createAuth, allowRoles };

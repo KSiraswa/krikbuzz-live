@@ -30,3 +30,56 @@ model AuthSession {
 
   @@index([userId])
 }
+
+enum PlayerRole {
+  BATTER
+  BOWLER
+  ALL_ROUNDER
+  WICKET_KEEPER
+}
+
+enum MatchFormat {
+  T10
+  T20
+  ODI
+  TEST
+}
+
+model Team {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String   @db.VarChar(80)
+  code        String   @unique @db.VarChar(6)
+  city        String   @db.VarChar(80)
+  archived    Boolean  @default(false)
+  players     Player[]
+  homeMatches Match[]  @relation("Home")
+  awayMatches Match[]  @relation("Away")
+}
+
+model Player {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String     @db.VarChar(80)
+  role         PlayerRole
+  jerseyNumber Int?
+  teamId       String     @db.Uuid
+  team         Team       @relation(fields: [teamId], references: [id], onUpdate: Restrict)
+  archived     Boolean    @default(false)
+
+  @@index([teamId, archived])
+}
+
+model Match {
+  id         String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  homeTeamId String      @db.Uuid
+  awayTeamId String      @db.Uuid
+  homeTeam   Team        @relation("Home", fields: [homeTeamId], references: [id], onUpdate: Restrict)
+  awayTeam   Team        @relation("Away", fields: [awayTeamId], references: [id], onUpdate: Restrict)
+  format     MatchFormat
+  venue      String      @db.VarChar(120)
+  startsAt   DateTime    @db.Timestamptz(3)
+  cancelled  Boolean     @default(false)
+
+  @@index([startsAt])
+  @@index([homeTeamId, startsAt])
+  @@index([awayTeamId, startsAt])
+}
