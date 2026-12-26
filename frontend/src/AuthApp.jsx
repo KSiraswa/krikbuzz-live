@@ -7,6 +7,26 @@ import { authRequest, getToken, saveToken } from './auth'
 import '@fontsource-variable/manrope'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import './auth.css'
+import './fan.css'
+
+function Home() {
+  if (getToken()) return <ProtectedPage section="home" />
+  return <main className="welcome">
+    <title>Krikbuzz Live | Cricket match centre</title>
+    <header>
+      <div className="brand"><img src="/ball.svg" alt="" width="42" />Krikbuzz <span>Live</span></div>
+      <Link to="/login">Log in <ArrowRight /></Link>
+    </header>
+    <section>
+      <div>
+        <h1>Every ball.<br /><em>Every moment.</em></h1>
+        <p>Follow your teams with live scores, full scorecards and ball-by-ball commentary.</p>
+        <Link to="/signup">Create an account <ArrowRight /></Link>
+      </div>
+      <img className="welcome-art" src="/stadium.svg" alt="" />
+    </section>
+  </main>
+}
 
 function Layout({ children }) {
   return (
@@ -33,7 +53,7 @@ function AuthForm({ signup = false }) {
   const [error, setError] = useState(state?.notice || '')
   const navigate = useNavigate()
 
-  if (getToken()) return <Navigate to="/account" replace />
+  if (getToken()) return <Navigate to="/" replace />
 
   async function submit(event) {
     event.preventDefault()
@@ -50,7 +70,7 @@ function AuthForm({ signup = false }) {
       const { token } = await authRequest(signup ? 'signup' : 'login', { body })
       saveToken(token)
       form.reset()
-      navigate('/account', { replace: true })
+      navigate('/', { replace: true })
     } catch (err) {
       setError(err.reason || 'Could not connect. Please try again.')
       setPending(false)
@@ -177,7 +197,7 @@ function ProtectedPage({ admin = false, section }) {
           <dt>Email</dt><dd>{user.email}</dd>
           <dt>Role</dt><dd>{user.role === 'ADMIN' ? 'Admin' : 'Fan'}</dd>
         </dl>
-        <p className="cricket-link"><Link to="/teams">Explore cricket <ArrowRight /></Link></p>
+        <p className="cricket-link"><Link to="/">Explore cricket <ArrowRight /></Link></p>
         {user.role === 'ADMIN' && <Link to="/admin">Open admin page</Link>}
       </>}
       {error && <p role="alert">{error}</p>}
@@ -192,6 +212,8 @@ function ProtectedPage({ admin = false, section }) {
 export default function AuthApp() {
   return (
     <Routes>
+      <Route path="/" element={<Home />} />
+      <Route path="/history" element={<ProtectedPage section="history" />} />
       <Route path="/login" element={<AuthForm key="login" />} />
       <Route path="/signup" element={<AuthForm key="signup" signup />} />
       <Route path="/register" element={<Navigate to="/signup" replace />} />
@@ -199,6 +221,8 @@ export default function AuthApp() {
       <Route path="/admin" element={<ProtectedPage key="admin" admin section="admin" />} />
       <Route path="/admin/matches/:matchId" element={<ProtectedPage key="admin" admin section="admin" />} />
       <Route path="/matches/:matchId/live" element={<ProtectedPage key="live" section="live" />} />
+      <Route path="/matches/:matchId/scorecard" element={<ProtectedPage key="scorecard" section="scorecard" />} />
+      <Route path="/matches/:matchId/commentary" element={<ProtectedPage key="commentary" section="commentary" />} />
       {['teams', 'players', 'matches'].map(section => (
         <Route key={section} path={'/' + section} element={<ProtectedPage key="cricket" section={section} />} />
       ))}

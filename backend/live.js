@@ -13,7 +13,7 @@ function attachLive(server, verifySession) {
         socket.once("message", async data => {
             try {
                 const { token, matchId } = JSON.parse(data.toString());
-                if (typeof matchId !== "string" || !isUUID(matchId)) return socket.close(1008);
+                if (matchId !== "all" && (typeof matchId !== "string" || !isUUID(matchId))) return socket.close(1008);
                 const session = await verifySession(token);
                 if (!session) return socket.close(1008);
                 if (socket.readyState !== WebSocket.OPEN) return;
@@ -43,7 +43,8 @@ function attachLive(server, verifySession) {
         publish(matchId, version) {
             const message = JSON.stringify({ type: "SCORE", matchId, version });
             for (const socket of sockets.clients) {
-                if (socket.matchId === matchId && socket.readyState === WebSocket.OPEN) socket.send(message);
+                if ((socket.matchId === matchId || socket.matchId === "all") &&
+                    socket.readyState === WebSocket.OPEN) socket.send(message);
             }
         },
         revoke(sessionId) {

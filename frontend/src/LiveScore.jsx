@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useCallback, useState } from 'react'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { Activity, ArrowLeft, Radio, Undo2 } from 'lucide-react'
-import { getToken, saveToken } from './auth'
+import { saveToken } from './auth'
+import useMatchFeed from './useMatchFeed'
+import MatchReport from './MatchReport'
 import ScoringControls from './ScoringControls'
 import './live.css'
 
@@ -10,14 +12,13 @@ const rate = (runs, balls) => balls ? (runs * 6 / balls).toFixed(2) : '0.00'
 const statusText = { LIVE: 'Live', BREAK: 'Innings break', FINISHED: 'Result' }
 const extras = { NONE: '', WIDE: 'wd', NO_BALL: 'nb', BYE: 'b', LEG_BYE: 'lb', NO_BALL_BYE: 'nb+b', NO_BALL_LEG_BYE: 'nb+lb' }
 
-function useScore(matchId, request) {
+function useScore(matchId, request, detailed) {
   const [score, setScore] = useState(null)
-  const [connected, setConnected] = useState(false)
   const [offline, setOffline] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
-  const path = 'matches/' + matchId + '/score'
+  const path = 'matches/' + matchId + (detailed ? '/report' : '/score')
   const accept = useCallback(data => {
     setScore(current => !current || data.version > current.version ? data : current)
     setOffline(false)
@@ -37,46 +38,7 @@ function useScore(matchId, request) {
     }
   }, [accept, expire, path, request])
 
-  useEffect(() => {
-    const controller = new AbortController()
-    const { signal } = controller
-    let socket, retry, subscribed = false
-    function connect() {
-      const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-      socket = new WebSocket(protocol + '//' + location.host + '/api/live')
-      socket.onopen = () => socket.send(JSON.stringify({ matchId, token: getToken() }))
-      socket.onmessage = event => {
-        if (signal.aborted) return
-        const data = JSON.parse(event.data)
-        if (data.matchId !== matchId) return
-        if (data.type === 'SUBSCRIBED') {
-          subscribed = true
-          setConnected(true)
-        }
-        sync(signal)
-      }
-      socket.onclose = () => {
-        if (signal.aborted) return
-        subscribed = false
-        setConnected(false)
-        retry = setTimeout(connect, 3500)
-      }
-    }
-    connect()
-    queueMicrotask(() => { if (!signal.aborted) sync(signal) })
-    const fallback = setInterval(() => { if (!subscribed) sync(signal) }, 6000)
-    const reconcile = setInterval(() => { if (subscribed) sync(signal) }, 30000)
-    const focus = () => sync(signal)
-    window.addEventListener('focus', focus)
-    return () => {
-      controller.abort()
-      clearTimeout(retry)
-      clearInterval(fallback)
-      clearInterval(reconcile)
-      window.removeEventListener('focus', focus)
-      socket.close()
-    }
-  }, [matchId, sync])
+  const connected = useMatchFeed(matchId, sync)
 
   async function send(action) {
     if (!score || busy) return
@@ -174,23 +136,30 @@ function Board({ state }) {
   </div>
 }
 
-export default function LiveScore({ match, admin, request }) {
-  const { score, connected, offline, busy, error, send } = useScore(match.id, request)
+export default function LiveScore({ match, admin, request, view }) {
+  const detailed = view !== 'live'
+  const { score, connected, offline, busy, error, send } = useScore(match.id, request, detailed)
   const state = score?.state
   const startable = match.setup.stage === 'READY'
+  const [home, away] = state?.teams ?? [match.homeTeam, match.awayTeam]
   return <div className="scoreboard">
     <div className="score-nav">
       <Link to="/matches"><ArrowLeft /> Matches</Link>
       <span className={connected && !offline ? 'online' : ''}><Activity />
         {offline ? 'Retrying' : connected ? 'Connected' : 'Reconnecting'}</span>
     </div>
-    <h1>{match.homeTeam.name} <small>vs</small> {match.awayTeam.name}</h1>
+    <h1>{home.name} <small>vs</small> {away.name}</h1>
     <p>{match.venue} · {new Date(match.startsAt).toLocaleString()}</p>
+    <nav className="report-nav" aria-label="Match views">
+      <NavLink to={'/matches/' + match.id + '/live'}>Overview</NavLink>
+      <NavLink to={'/matches/' + match.id + '/scorecard'}>Scorecard</NavLink>
+      <NavLink to={'/matches/' + match.id + '/commentary'}>Commentary</NavLink>
+    </nav>
     {offline && <p role="alert">Updates interrupted. Showing the last confirmed score.</p>}
     {!score && !offline && <p role="status">Loading score…</p>}
     {score && !state && <section className="score-box start-score">
       <h2>{startable ? 'Ready for the first ball' : 'Scoring has not started'}</h2>
-      {admin && startable ? <>
+      {admin && startable && !detailed ? <>
         <p>Starting the match locks this fixture and both playing XIs.</p>
         <button className="green-btn" disabled={busy || offline}
           onClick={() => send({ type: 'START', setupVersion: match.setup.version })}>Start match</button>
@@ -198,7 +167,8 @@ export default function LiveScore({ match, admin, request }) {
       {admin && <Link to={'/admin/matches/' + match.id}>Review setup</Link>}
       {error && <p role="alert">{error}</p>}
     </section>}
-    {state && <div className={'score-grid' + (admin ? ' with-controls' : '')}>
+    {state && detailed && <MatchReport state={state} view={view} />}
+    {state && !detailed && <div className={'score-grid' + (admin ? ' with-controls' : '')}>
       <Board state={state} />
       {admin && <aside className="score-box scoring-pad">
         <fieldset disabled={busy || offline}>

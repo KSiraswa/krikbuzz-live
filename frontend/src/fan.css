@@ -1,0 +1,184 @@
+.welcome {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  isolation: isolate;
+  color: white;
+  font: 500 16px/1.5 'Manrope Variable', sans-serif;
+  background: radial-gradient(ellipse at 78% 70%, #0b705c, transparent 64%), linear-gradient(125deg, #031f1e, #053c35);
+}
+.welcome header, .welcome section {
+  width: min(88%, 1260px);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.welcome header { padding: 32px 0; border-bottom: 1px solid #ffffff2b; }
+.welcome a {
+  color: white;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  font-weight: 800;
+}
+.welcome a svg { width: 20px; }
+.welcome header a:hover { color: #c5fa60; }
+.welcome section { flex: 1; padding: 6vh 0 12vh; }
+.welcome h1 {
+  margin: 0;
+  font: italic 800 clamp(60px, 7.8vw, 118px)/.96 'Barlow Condensed', sans-serif;
+  text-transform: uppercase;
+  letter-spacing: -.03em;
+}
+.welcome h1 em { color: #c5fa60; }
+.welcome p { font-size: clamp(17px, 1.5vw, 22px); color: #d4eae4; max-width: 24em; margin: 26px 0 36px; }
+.welcome section a, .cricket .fan-intro a {
+  background: #c5fa60;
+  padding: 16px 24px;
+  color: #042d28;
+  border-radius: 12px;
+}
+.welcome section a:hover, .cricket .fan-intro a:hover { background: #dafd98; }
+.welcome-art {
+  position: absolute;
+  z-index: -1;
+  bottom: 0;
+  right: 0;
+  width: min(61vw, 106svh);
+  mask-image: linear-gradient(to right, transparent, black 29%);
+}
+
+.fan-heading, .fan-card-top, .team-line, .fan-links, .fan-filters, .fan-filters > div,
+.favourites h2, .fan-status, .feed-signal {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fan-heading, .fan-card-top { justify-content: space-between; flex-wrap: wrap; }
+.fan-heading > a, .feed-signal { font-size: 14px; }
+.feed-signal { color: #42685a; gap: 6px; }
+.fan-top, .fan-list { display: grid; gap: 20px; margin-top: 24px; }
+.fan-top { grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); }
+.fan-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fan-card, .favourites, .fan-intro {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(18px, 2vw, 30px);
+  border-radius: 18px;
+  background: white;
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.fan-card.feature, .fan-intro {
+  color: white;
+  background: radial-gradient(ellipse at 105% 0, #13725b, transparent 70%), #042d28;
+  border: 0;
+  justify-content: center;
+}
+.fan-intro {
+  background: linear-gradient(95deg, #042d28 25%, #042d2890 70%, transparent), url('/stadium.svg') right bottom / auto 100% no-repeat, #094c41;
+  align-items: flex-start;
+  min-height: 245px;
+}
+.fan-intro h2 { font-size: clamp(28px, 3vw, 40px); }
+.cricket .fan-intro p { max-width: 22em; color: #e1f0eb; }
+.cricket .fan-intro a { margin-top: 24px; padding: 12px 16px; }
+.fan-card-top { color: #536960; font-size: 13px; font-weight: 700; margin-bottom: 14px; }
+.fan-status {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #edf3f0;
+  color: #405850;
+  font-size: 12px;
+  font-weight: 850;
+  text-transform: uppercase;
+  letter-spacing: .045em;
+  gap: 6px;
+}
+.fan-status.LIVE, .fan-status.BREAK { background: #ffeaef; color: #ab1f38; }
+.fan-status.FINISHED { background: #ddf7e6; color: #006445; }
+.team-line { margin: 6px 0; font-size: clamp(16px, 1.5vw, 21px); letter-spacing: -.035em; }
+.team-line > div { margin-left: auto; text-align: right; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.team-initial {
+  flex: none;
+  width: 54px;
+  padding: 8px 0;
+  text-align: center;
+  background: #e6f4ee;
+  color: #005940;
+  font-size: 12px;
+  font-weight: 850;
+  border-radius: 8px;
+  letter-spacing: 0;
+}
+.team-line + .team-line .team-initial { background: #eaf0ff; color: #314f90; }
+.team-line small { font-size: .71em; font-weight: 600; }
+.fan-card p { margin: 14px 0; font-weight: 650; font-size: 14px; }
+.fan-links { flex-wrap: wrap; gap: 10px 20px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; margin-top: auto; }
+.fan-links a:first-child { margin-right: auto; }
+.fan-dashboard a:hover { text-decoration: underline; }
+.feature .team-line { font-size: clamp(19px, 2vw, 28px); }
+.feature .fan-card-top, .feature p { color: #d5eae4; }
+.feature .fan-links { border-color: #ffffff38; margin-top: 8px; }
+.feature .fan-links a { color: #c5fa60; }
+.favourites h2 svg { color: var(--green); }
+.favourites p, .favourites a { font-size: 14px; }
+.favourites input { margin-top: 12px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.star-teams { margin: 12px 0; max-height: 145px; overflow-y: auto; }
+.cricket .star-teams button {
+  width: 100%;
+  padding: 10px 5px;
+  justify-content: space-between;
+  text-align: left;
+  font-weight: 700;
+  background: white;
+  border-top: 1px solid var(--line);
+}
+.star-teams button:hover { color: var(--green); }
+.star-teams button svg { color: #70837a; }
+.star-teams button[aria-pressed=true] svg { color: #946500; fill: #ffd459; }
+.favourites a { margin-top: auto; padding-top: 10px; }
+.fan-feed { margin-top: 36px; }
+.fan-filters { margin-top: 16px; flex-wrap: wrap; }
+.fan-filters > div { gap: 4px; flex-wrap: wrap; margin-right: auto; }
+.cricket .fan-filters button {
+  padding: 10px 14px;
+  color: #37594e;
+  font-size: 14px;
+  font-weight: 750;
+  border-radius: 9px;
+  background: transparent;
+}
+.fan-filters button:hover { background: #e2ede8; }
+.fan-filters button[aria-pressed=true] { background: #07483b; color: white; }
+.fan-filters .directory-search { max-width: 300px; }
+@media (max-width: 960px) {
+  .fan-filters > div { width: 100%; }
+  .fan-filters .directory-search { max-width: none; flex-basis: 40%; }
+  .fan-links { gap: 10px; font-size: 13px; }
+  .welcome p { max-width: 45vw; }
+}
+@media (max-width: 760px) {
+  .welcome header { padding: 20px 0; }
+  .welcome .brand { font-size: 21px; }
+  .welcome .brand img { width: 30px; margin-right: 5px; }
+  .welcome header a { gap: 4px; font-size: 14px; }
+  .welcome section { flex-direction: column; align-items: start; padding: 7vh 0 0; }
+  .welcome h1 { font-size: clamp(43px, 12vw, 84px); }
+  .welcome p { max-width: 23em; margin: 20px 0 24px; }
+  .welcome-art { position: relative; width: 100vw; margin: -8vw -6vw 0; mask-image: none; max-height: 58vh; object-fit: cover; }
+  .fan-top, .fan-list { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .cricket .fan-filters button { font-size: 13px; padding: 9px; }
+  .fan-filters .directory-search, .fan-filters select { font-size: 14px; padding: 9px; }
+  .team-line { gap: 7px; }
+  .team-initial { width: 44px; font-size: 10px; }
+  .team-line small { display: block; }
+  .fan-links a:first-child { margin-right: 0; }
+}
+@media (max-width: 375px) {
+  .cricket header nav a { font-size: 12px; }
+  .fan-links a:first-child { width: 100%; }
+}

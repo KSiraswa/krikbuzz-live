@@ -233,11 +233,28 @@ test("committed scores notify authenticated viewers, edits lock, undo retains hi
     assert.equal((await api("matches/" + match.id, 200)).match.setup.stage, "LIVE");
 });
 
-test("websocket rejects invalid sessions", { timeout: 5000 }, async () => {
+test("match centre receives only revision notices across fixtures", { timeout: 15000 }, async t => {
+    const first = await readyFixture("WCA");
+    const second = await readyFixture("WCB");
     const socket = new WebSocket(app.url.replace("http:", "ws:") + "/api/live");
+    t.after(() => socket.terminate());
     await once(socket, "open");
-    socket.send(JSON.stringify({ token: "invalid", matchId: randomUUID() }));
-    assert.equal((await once(socket, "close"))[0], 1008);
+    socket.send(JSON.stringify({ token: fan, matchId: "all" }));
+    assert.equal(JSON.parse((await once(socket, "message"))[0]).type, "SUBSCRIBED");
+    for (const { path, match, start } of [first, second]) {
+        const notice = once(socket, "message");
+        await post(path, start);
+        assert.deepEqual(JSON.parse((await notice)[0]), { type: "SCORE", matchId: match.id, version: 1 });
+    }
+});
+
+test("websocket rejects invalid sessions", { timeout: 5000 }, async () => {
+    for (const matchId of [randomUUID(), "all"]) {
+        const socket = new WebSocket(app.url.replace("http:", "ws:") + "/api/live");
+        await once(socket, "open");
+        socket.send(JSON.stringify({ token: "invalid", matchId }));
+        assert.equal((await once(socket, "close"))[0], 1008);
+    }
 });
 
 test("two scorers posting the same revision only commit one delivery", async () => {
@@ -273,7 +290,74 @@ test("live API persists the innings break, next openers and winning result", asy
     await act({ type: "BALL", runs: 0, extra: "WIDE" });
     assert.equal(score.state.status, "FINISHED");
     assert.equal(score.state.result, "Team WINB won by 10 wickets");
+    const report = await api("matches/" + match.id + "/report", 200, { token: fan });
+    assert.equal(report.state.innings[0].falls.length, 10);
+    assert.equal(report.state.innings[0].battingOrder.length, 11);
+    assert.equal(report.state.innings[0].bowlers[b[0]].maidens, 1);
+    assert.equal(report.state.innings[1].deliveries[0].extra, "WIDE");
+    const centre = await api("match-centre", 200, { token: fan });
+    const result = centre.matches.find(row => row.id === match.id);
+    assert.equal(result.status, "FINISHED");
+    assert.equal(result.result, score.state.result);
+    assert.equal(result.innings[1].target, 1);
+    assert.equal(result.innings[1].runs, 1);
+    assert.ok(!result.state && !result.innings[0].batters);
     await act({ type: "UNDO" });
     assert.equal(score.state.status, "LIVE");
     assert.equal(score.state.innings[1].runs, 0);
+    const updated = await api("match-centre", 200, { token: fan });
+    assert.equal(updated.matches.find(row => row.id === match.id).status, "LIVE");
+});
+
+test("match reports enforce access and distinguish missing and unstarted fixtures", async () => {
+    const { match } = await readyFixture("PRE");
+    const report = "matches/" + match.id + "/report";
+    await api("match-centre", 401, { token: null });
+    await api(report, 401, { token: null });
+    await api("matches/invalid/report", 400);
+    await api("matches/" + randomUUID() + "/report", 404);
+    assert.deepEqual(await api(report, 200, { token: fan }), { version: 0, state: null });
+    const { matches } = await api("match-centre", 200, { token: fan });
+    assert.deepEqual(matches.find(item => item.id === match.id).innings, []);
+});
+
+test("reports preserve delivery order, correct extras and remove undone branches", async () => {
+    const { path, match, start, a, b } = await readyFixture("CARD");
+    let score = await post(path, start);
+    async function act(action) {
+        score = await post(path, { version: score.version, ...action });
+    }
+    const report = () => api("matches/" + match.id + "/report", 200, { token: fan });
+    await act({ type: "BALL", runs: 0, extra: "WIDE" });
+    await act({ type: "BALL", runs: 4, extra: "NO_BALL" });
+    await act({ type: "BALL", runs: 0 });
+    await act({ type: "BALL", runs: 0, wicket: "BOWLED" });
+    await act({ type: "BATTER", playerId: a[2] });
+    assert.equal((await report()).state.innings[0].falls[0].playerId, a[0]);
+    await act({ type: "UNDO" });
+    await act({ type: "UNDO" });
+    await act({ type: "BALL", runs: 6 });
+    await act({ type: "BALL", runs: 1, wicket: "RUN_OUT", dismissedId: a[1] });
+    await act({ type: "BATTER", playerId: a[3] });
+    const data = await report();
+    assert.equal(data.version, score.version);
+    const row = data.state.innings[0];
+    assert.deepEqual(row.battingOrder, [a[0], a[1], a[3]]);
+    assert.deepEqual(row.deliveries.map(d => d.label), ["0.2", "0.1", "0.1", "0.1"]);
+    assert.equal(row.deliveries[1].boundary, true);
+    assert.match(row.deliveries[2].text, /no-ball, FOUR/);
+    assert.equal(row.falls.length, 1);
+    assert.equal(row.falls[0].playerId, a[1]);
+    assert.equal(row.bowlers[b[0]].wickets, 0);
+    assert.equal(row.bowlers[b[0]].wides, 1);
+    assert.equal(row.bowlers[b[0]].noBalls, 1);
+    assert.equal(row.bowlers[b[0]].dots ?? 0, 0);
+    for (let i = 0; i < 4; i++) await act({ type: "BALL", runs: 0 });
+    await act({ type: "BOWLER", playerId: b[1] });
+    for (let i = 0; i < 6; i++) await act({ type: "BALL", runs: 0 });
+    const long = (await report()).state.innings[0];
+    assert.equal(long.deliveries.length, 14);
+    assert.equal(long.deliveries[0].label, "1.6");
+    assert.equal(long.bowlers[b[1]].maidens, 1);
+    assert.equal(long.bowlers[b[1]].dots, 6);
 });

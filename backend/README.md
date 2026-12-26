@@ -65,7 +65,7 @@ migrations to a fresh in-memory PostgreSQL instance and never load Neon credenti
 
 ## Teams, players and fixtures
 
-Sign in and choose **Explore cricket** on the account page. Fans can search
+Sign in and use the navigation at the top of the match centre. Fans can search
 `/teams`, follow a squad link to `/players`, and filter `/matches` by team
 or status. Admins can create and edit records on these same pages.
 
@@ -187,3 +187,29 @@ It reconnects after interruptions, polls every six seconds while disconnected
 and reconciles every 30 seconds while connected. Immediate notifications
 are local to one server process. Multiple instances need a shared event
 channel for immediate cross-instance updates.
+
+## Fan match centre
+
+The homepage at `/` offers login and registration to guests. After either
+action, the same URL opens the match centre. It highlights live games first,
+then scheduled games and the latest result. Starred teams take priority
+within live and scheduled games. The browser saves favourite team IDs in
+local storage per account. These preferences stay on that browser.
+
+Search by team, code or venue and filter by format, status or **My teams**.
+Open `/history` for finished and cancelled matches. Times use the browser's
+time zone. Both pages use the authenticated `GET /api/match-centre` feed.
+Send `"all"` as the WebSocket `matchId` to receive score revision notices
+for all fixtures. Changes to schedules appear on the next feed refresh.
+
+Open `/matches/:matchId/scorecard` or `/matches/:matchId/commentary` for
+per-innings reports. Both read `GET /api/matches/:id/report` with a Bearer
+token. The response contains a score version and state, with batting and
+bowling order, dismissals, fall of wickets and newest-first deliveries for
+each innings. The state is null before play begins. Reports follow the
+current revision after scorer corrections and leave the event log intact.
+
+Commentary describes recorded events using fixed rules. Wides and no-balls
+share the next legal delivery's number. Fielder names are unavailable in
+the scoring data. Filter by wickets, boundaries or extras and select
+**Earlier deliveries** to read more than the latest 24 matching balls.

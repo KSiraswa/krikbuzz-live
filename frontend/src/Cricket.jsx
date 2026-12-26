@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowRight, CalendarDays, CircleUserRound, LayoutDashboard, MapPin, Pencil, Plus, Search, Shield, UsersRound } from 'lucide-react'
+import { ArrowRight, CalendarDays, CircleUserRound, House, LayoutDashboard, MapPin, Pencil, Plus, Search, Shield, UsersRound } from 'lucide-react'
 import { getToken, saveToken } from './auth'
 import CricketEditor from './CricketEditor'
 import './cricket.css'
 import AdminDashboard from './AdminDashboard'
 import MatchSetup from './MatchSetup'
 import LiveScore from './LiveScore'
+import FanDashboard from './FanDashboard'
 import './admin.css'
 
 const roles = {
@@ -79,6 +80,10 @@ function Match({ match, admin, players }) {
         {match.setup.stage === 'FINISHED' ? 'Result' : match.score ? 'Live score' :
           admin ? 'Open scoring' : 'Follow match'} <ArrowRight />
       </Link>}
+      {match.score && <div className="match-links">
+        <Link to={'/matches/' + match.id + '/scorecard'}>Scorecard</Link>
+        <Link to={'/matches/' + match.id + '/commentary'}>Commentary</Link>
+      </div>}
       {admin && !match.score && <Link className="setup-link" to={'/admin/matches/' + match.id}>Match setup <ArrowRight /></Link>}
     </>}
   </>
@@ -204,7 +209,10 @@ export default function Cricket({ section, user, logout, busy }) {
   const { matchId } = useParams()
   const admin = user.role === 'ADMIN'
   const dashboard = section === 'admin'
-  const live = section === 'live'
+  const live = ['live', 'scorecard', 'commentary'].includes(section)
+  const fan = section === 'home' || section === 'history'
+  const titles = { home: 'Match centre', history: 'Match history', live: 'Live score',
+    admin: 'Admin dashboard', scorecard: 'Scorecard', commentary: 'Commentary' }
   const match = data?.matches.find(item => item.id === matchId)
 
   async function saveSetup(body) {
@@ -229,10 +237,14 @@ export default function Cricket({ section, user, logout, busy }) {
   }
 
   useEffect(() => {
+    if (fan) return
     const controller = new AbortController()
     const options = { signal: controller.signal }
     const suffix = admin ? '?includeArchived=true' : ''
-    Promise.all([request('teams' + suffix, options), request('players' + suffix, options), request('matches', options)])
+    const requests = live
+      ? [request('matches/' + matchId, options).then(({ match }) => ({ matches: [match] }))]
+      : [request('teams' + suffix, options), request('players' + suffix, options), request('matches', options)]
+    Promise.all(requests)
       .then(parts => {
         if (!controller.signal.aborted) setData(Object.assign({}, ...parts))
       }).catch(err => {
@@ -240,18 +252,20 @@ export default function Cricket({ section, user, logout, busy }) {
         if (err.status === 401) {
           saveToken(null)
           navigate('/login', { replace: true })
-        } else setError('Could not load cricket data. Please try again.')
+        } else if (live && [400, 404].includes(err.status)) setData({ matches: [] })
+        else setError('Could not load cricket data. Please try again.')
       })
     return () => controller.abort()
-  }, [admin, revision, navigate])
+  }, [admin, revision, navigate, live, fan, matchId])
 
   return (
     <div className="cricket">
-      <title>{dashboard ? 'Admin dashboard' : live ? 'Live score' : tabs[section].name} | Krikbuzz Live</title>
+      <title>{titles[section] || tabs[section].name} | Krikbuzz Live</title>
       <header>
         <div className="cricket-bar">
-          <Link to="/teams" className="brand"><img src="/ball.svg" alt="" width="38" height="38" />Krikbuzz <span>Live</span></Link>
+          <Link to="/" className="brand"><img src="/ball.svg" alt="" width="38" height="38" />Krikbuzz <span>Live</span></Link>
           <nav aria-label="Cricket">
+            <NavLink to="/" end><House />Home</NavLink>
             {Object.entries(tabs).map(([key, tab]) =>
               <NavLink key={key} to={'/' + key}><tab.icon />{tab.name}</NavLink>)}
             {admin && <NavLink to="/admin"><LayoutDashboard />Admin</NavLink>}
@@ -261,16 +275,17 @@ export default function Cricket({ section, user, logout, busy }) {
       </header>
       <main>
         {error && <div role="alert">{error} <button className="green-btn" onClick={refresh}>Retry</button></div>}
-        {!data && !error && <p role="status">Loading {section}…</p>}
+        {fan && <FanDashboard user={user} history={section === 'history'} request={request} />}
+        {!fan && !data && !error && <p role="status">Loading {section}…</p>}
         {data && dashboard && !matchId && <AdminDashboard data={data} logout={logout} busy={busy} />}
         {data && dashboard && matchId && (match
           ? <MatchSetup key={match.id + ':' + match.setup.version} match={match} players={data.players}
             roles={roles} save={saveSetup} />
           : <p role="alert">Fixture not found. <Link to="/admin">Back to dashboard</Link></p>)}
         {data && live && (match
-          ? <LiveScore key={match.id} match={match} admin={admin} request={request} />
+          ? <LiveScore key={match.id + section} match={match} admin={admin} request={request} view={section} />
           : <p role="alert">Fixture not found. <Link to="/matches">Back to matches</Link></p>)}
-        {data && !dashboard && !live && <Directory key={section} section={section} data={data} admin={admin} refresh={refresh}
+        {data && !dashboard && !live && !fan && <Directory key={section} section={section} data={data} admin={admin} refresh={refresh}
           expired={() => { saveToken(null); navigate('/login', { replace: true }) }} />}
       </main>
     </div>

@@ -1,0 +1,95 @@
+.cricket .report-nav {
+  display: flex;
+  justify-content: flex-start;
+  border-bottom: 1px solid var(--line);
+  gap: clamp(14px, 4vw, 32px);
+  margin-top: 15px;
+  overflow-x: auto;
+}
+.cricket .report-nav a {
+  border-bottom: 3px solid transparent;
+  padding: 10px 0;
+  font-size: clamp(13px, 3.7vw, 16px);
+  color: #5a7168;
+}
+.cricket .report-nav .active { color: #006445; border-color: var(--green); }
+.cricket .match-links { display: flex; gap: 16px; font-size: 14px; flex-wrap: wrap; }
+.cricket .report-result { margin: 20px 0 0; color: #005940; font-weight: 800; }
+.match-report { overflow-wrap: anywhere; }
+.innings-switch, .comment-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.innings-switch { margin: 22px 0 14px; }
+.cricket .innings-switch button, .cricket .comment-filters button {
+  background: white; padding: 9px 13px; color: #32534b; border-radius: 8px;
+  font-size: 14px; border: 1px solid var(--line);
+}
+.cricket .innings-switch button[aria-pressed=true], .cricket .comment-filters button[aria-pressed=true] {
+  background: #d3f4df; color: #00583e; border-color: #77c698;
+}
+.report-banner, .report-total { display: flex; justify-content: space-between; gap: 12px; }
+.report-banner {
+  background: linear-gradient(110deg,#042d28,#075944);
+  color: white;
+  border-radius: 15px;
+  padding: 18px 24px;
+  align-items: center;
+}
+.report-banner strong { font-size: 24px; letter-spacing: -.03em; line-height: 1.25; }
+.report-banner div:last-child { text-align: right; flex-shrink: 0; }
+.report-banner div:last-child strong { color: #c5fa60; font-size: 30px; }
+.report-banner span { display: block; margin-top: 4px; font-size: 14px; color: #dcefe7; }
+.report-block {
+  margin-top: 18px; background: white; border-radius: 16px;
+  overflow: hidden; border: 1px solid var(--line);
+}
+.report-block h2 { padding: 20px 24px; }
+.stats-scroll { overflow-x: auto; }
+.stats-scroll table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.bowling-table td[data-col=W] { font-weight: 800; }
+.bowling-table td { white-space: nowrap; }
+.stats-scroll th, .stats-scroll td {
+  border-bottom: 1px solid #e7efea; text-align: right; padding: 13px 10px;
+}
+.stats-scroll th:first-child {
+  text-align: left; padding-left: 24px; width: 42%; min-width: 120px;
+  position: sticky; left: 0; background: white;
+}
+.stats-scroll tr > :last-child { padding-right: 24px; }
+.stats-scroll thead th, .stats-scroll thead th:first-child { background: #edf4f0; font-size: 13px; color: #52675c; }
+.stats-scroll small { display: block; font-weight: 500; color: #536960; }
+.report-total { padding: 12px 24px; }
+.report-total.final { background: #eaf8ed; font-weight: 800; }
+.report-block .remaining { margin: 0; padding: 16px 24px; font-size: 14px; }
+.falls, .comments { list-style: none; margin: 0; padding: 0; }
+.falls { display: flex; flex-wrap: wrap; gap: 12px 20px; padding: 0 24px 20px; font-size: 14px; }
+.falls b { color: #a42e42; }
+.falls small { color: #556e64; }
+.comment-filters { padding: 0 24px 16px; }
+.comments li {
+  display: grid; grid-template-columns: 40px 36px minmax(0,1fr) auto;
+  gap: 14px; padding: 16px 24px; align-items: center; border-top: 1px solid var(--line);
+}
+.comments li > span { color: #566e64; font-size: 14px; }
+.comments li > b { display: grid; place-items: center; background: #edf4f0; border-radius: 50%; aspect-ratio: 1; }
+.comments .out { background: #ffe2e3; color: #a32538; }
+.comments .four-six { background: #cff3c7; color: #00543e; }
+.cricket .older { color: var(--green); width: 100%; background: #f6fbf7; font-weight: 750; padding: 16px; }
+@media (max-width: 620px) {
+  .report-banner { padding: 16px; }
+  .report-banner strong { font-size: 20px; }
+  .report-block h2 { padding: 15px; font-size: 18px; }
+  .stats-scroll td, .stats-scroll th { padding: 10px 5px; font-size: 13px; }
+  .stats-scroll th:first-child { min-width: 100px; padding-left: 12px; }
+  .stats-scroll tr > :last-child { padding-right: 12px; }
+  .report-total, .report-block .remaining { padding: 12px; }
+  .falls, .comment-filters { padding: 0 12px 12px; gap: 6px; }
+  .cricket .comment-filters button { padding: 8px; font-size: 12px; }
+  .comments li { grid-template-columns: 26px 27px minmax(0,1fr) auto; gap: 8px; padding: 12px; font-size: 13px; }
+}
+@media (max-width: 540px) {
+  .bowling-table, .bowling-table tbody { display: block; }
+  .bowling-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .bowling-table tbody tr { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .stats-scroll .bowling-table th:first-child { grid-column: 1 / -1; width: auto; background: #edf4f0; }
+  .stats-scroll .bowling-table td { text-align: center; padding: 8px 0; }
+  .bowling-table td::before { content: attr(data-col); display: block; color: #536960; font-size: 12px; }
+}
