@@ -6,7 +6,7 @@ const { PGlite } = require("@electric-sql/pglite");
 const { PGLiteSocketServer } = require("@electric-sql/pglite-socket");
 const { PrismaPg } = require("@prisma/adapter-pg");
 const { PrismaClient } = require("@prisma/client");
-const { createApp } = require("../app");
+const { createServer } = require("../app");
 
 // Run the real migrations and Prisma queries in memory, without loading .env.
 async function startFixture(port = 0) {
@@ -23,7 +23,7 @@ async function startFixture(port = 0) {
     });
     const prisma = new PrismaClient({ adapter });
     const secret = randomBytes(64).toString("base64url");
-    const server = createApp({ prisma, secret }).listen(port, "127.0.0.1");
+    const server = createServer({ prisma, secret }).listen(port, "127.0.0.1");
     await once(server, "listening");
     return {
         url: "http://127.0.0.1:" + server.address().port,

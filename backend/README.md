@@ -136,3 +136,54 @@ returns HTTP 409. Reload before retrying. Changing the participants or
 format starts a fresh setup. Rescheduling keeps the saved selections.
 Transferred or archived players are excluded from the current XI and the
 fixture needs review. Cancelled fixtures cannot be prepared.
+
+## Live scoring
+
+Admins open **Scoring** from `/admin` or **Open scoring** on a ready
+fixture. **Start match** freezes the fixture, lineup and opening players.
+Fans can choose **Follow match** from `/matches` before the start, or
+**Live score** once play begins. Both use `/matches/:matchId/live`.
+
+Use the number buttons for runs off the bat. **Extras** and **Wicket**
+open delivery details. Enter only additional runs for wides and no-balls.
+The server adds the automatic penalty. For a run out, select the dismissed
+player, completed runs and whether the batters crossed on an unfinished run.
+The scorer selects the replacement batter and the next bowler when prompted.
+After an innings break, select both openers and the new bowler.
+
+The server tracks six legal deliveries per over, strike rotation, free hits
+in limited-overs matches, bowling limits, extras, targets and results.
+T10, T20 and ODI use their full scheduled lengths. Tests support declarations,
+four innings, an optional five-day follow-on at a 200-run lead and a manual
+draw. A tie stands as a tie. Rain adjustments, super overs, substitutions
+and unusual dismissal or penalty rules are outside this scoring model.
+
+### Score API and recovery
+
+Read `GET /api/matches/:id/score` with a Bearer token. A new fixture has
+version zero and null state. Admins post JSON to the same path with the
+current integer `version`, a `type`, and the action fields below.
+
+| Action | Fields |
+| --- | --- |
+| START | Current `setupVersion` |
+| BALL | `runs` from 0 to 6, optional `extra`, `wicket`, `dismissedId` and `crossed` |
+| BATTER or BOWLER | `playerId` from the appropriate XI |
+| NEXT_INNINGS | `strikerId`, `nonStrikerId`, `bowlerId` and optional `followOn` |
+| DECLARE, DRAW, ABANDON or UNDO | No extra fields |
+
+Each accepted action appends an event and score snapshot atomically.
+On HTTP 409, reload the score before trying again. Undo restores the
+snapshot from before the last delivery or manual ending, including
+reversing later replacement selections. It retains the original events.
+Starting the next innings closes the previous innings to undo.
+
+Forward WebSocket upgrades at `/api/live` to the same Express server.
+Use HTTPS and WSS in production. Send the token and match ID as `token`
+and `matchId` in the first JSON frame. A subscription receives
+`SUBSCRIBED` and then `SCORE` notices with the committed version.
+The client reloads authoritative state over the authenticated score API.
+It reconnects after interruptions, polls every six seconds while disconnected
+and reconciles every 30 seconds while connected. Immediate notifications
+are local to one server process. Multiple instances need a shared event
+channel for immediate cross-instance updates.

@@ -4,9 +4,10 @@ const { RequestError, requireValue, id } = require("./cricket-validation");
 const limits = { T10: 10, T20: 20, ODI: 50, TEST: null };
 const latest = { orderBy: { version: "desc" }, take: 1 };
 const teams = { homeTeam: true, awayTeam: true };
-const memberDetails = { include: { player: { select: { teamId: true, archived: true } } } };
+const memberDetails = { include: { player: { select: { teamId: true, archived: true, name: true } } } };
 const matchInclude = {
     ...teams,
+    scores: { ...latest, select: { version: true, status: true } },
     setups: {
         ...latest,
         include: {
@@ -25,12 +26,13 @@ async function attachSetup(tx, match) {
     return { ...match, setups: setup ? [setup] : [] };
 }
 
-function presentMatch({ setups, ...match }) {
+function presentMatch({ setups, scores, ...match }) {
     const current = setups[0];
     const members = current?.members ?? [];
-    const valid = members.filter(m => !m.player.archived && m.teamId === m.player.teamId);
+    const score = scores?.[0] ?? null;
+    const valid = score ? members : members.filter(m => !m.player.archived && m.teamId === m.player.teamId);
     const xi = teamId => valid.filter(m => m.teamId === teamId).map(m => m.playerId);
-    const review = valid.length !== members.length || match.homeTeam.archived || match.awayTeam.archived;
+    const review = !score && (valid.length !== members.length || match.homeTeam.archived || match.awayTeam.archived);
     const toss = !review && current?.decision
         ? { winnerId: current.tossWinnerId, decision: current.decision } : null;
     const opening = review ? null : current?.innings[0] ?? null;
@@ -41,9 +43,9 @@ function presentMatch({ setups, ...match }) {
     if (review) stage = "REVIEW";
     if (match.cancelled) stage = "CANCELLED";
     return {
-        ...match,
+        ...match, score,
         setup: {
-            version: current?.version ?? 0, stage, overLimit: limits[match.format],
+            version: current?.version ?? 0, stage: score?.status ?? stage, overLimit: limits[match.format],
             homeXI: xi(match.homeTeamId), awayXI: xi(match.awayTeamId), toss, opening,
         },
     };
@@ -90,6 +92,7 @@ async function saveSetup(tx, matchId, body) {
     if (match.cancelled || match.homeTeam.archived || match.awayTeam.archived) {
         throw new RequestError(409, "Only active fixtures can be prepared.");
     }
+    await requireUnstarted(tx, matchId);
     const last = await tx.matchSetup.findFirst({ where: { matchId }, orderBy: latest.orderBy, select: { version: true } });
     if (body.version !== (last?.version ?? 0)) {
         throw new RequestError(409, "Match setup changed. Reload before saving.");
@@ -125,6 +128,12 @@ async function saveSetup(tx, matchId, body) {
     return presentMatch(await attachSetup(tx, match));
 }
 
+async function requireUnstarted(tx, matchId) {
+    if (await tx.scoreEvent.findFirst({ where: { matchId }, select: { version: true } })) {
+        throw new RequestError(409, "Scoring has started. The fixture and playing XIs are locked.");
+    }
+}
+
 function addMatchSetupRoutes(router, prisma, admin) {
     router.get("/matches/:id/setup", async (req, res) => {
         const match = await prisma.match.findUniqueOrThrow({
@@ -142,4 +151,4 @@ function addMatchSetupRoutes(router, prisma, admin) {
     });
 }
 
-module.exports = { addMatchSetupRoutes, invalidateSetup, matchInclude, presentMatch, attachSetup, teams };
+module.exports = { addMatchSetupRoutes, invalidateSetup, matchInclude, presentMatch, attachSetup, teams, requireUnstarted };

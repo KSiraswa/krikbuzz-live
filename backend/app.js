@@ -2,6 +2,7 @@ const express = require("express");
 const cors = require("cors");
 const { createAuth } = require("./auth");
 const { createCricket } = require("./cricket");
+const { attachLive } = require("./live");
 
 function createApp(config) {
     const app = express();
@@ -10,6 +11,7 @@ function createApp(config) {
     app.get("/api/health", (req, res) => res.json({ status: "ok" }));
 
     const auth = createAuth(config);
+    app.locals.verifySession = auth.verifySession;
     app.use("/api", (req, res, next) => {
         res.set("Cache-Control", "no-store");
         next();
@@ -28,4 +30,11 @@ function createApp(config) {
     return app;
 }
 
-module.exports = { createApp };
+function createServer(config) {
+    const app = createApp(config);
+    const server = require("node:http").createServer(app);
+    app.locals.live = attachLive(server, app.locals.verifySession);
+    return server;
+}
+
+module.exports = { createApp, createServer };

@@ -1,6 +1,8 @@
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
+const { once } = require("node:events");
+const WebSocket = require("ws");
 const { startFixture } = require("./fixture");
 const { setFirstAdmin } = require("../scripts/first-admin");
 
@@ -193,4 +195,85 @@ test("away team choosing to bat sets the correct ODI opening innings", async () 
     const { opening } = result.match.setup;
     assert.equal(opening.battingTeamId, result.match.awayTeamId);
     assert.equal(opening.overLimit, 50);
+});
+
+async function readyFixture(code) {
+    const { match, save, lineups, toss, opening, a, b } = await fixture(code);
+    const path = "matches/" + match.id + "/score";
+    const start = { type: "START", setupVersion: 1, version: 0 };
+    await post(path, start, 409);
+    await save({ ...lineups, toss, opening });
+    return { path, match, start, save, lineups, a, b };
+}
+
+test("committed scores notify authenticated viewers, edits lock, undo retains history", { timeout: 15000 }, async t => {
+    const { path, match, start, save, lineups } = await readyFixture("WS");
+    await api(path, 401, { token: null });
+    await api(path, 403, { token: fan, method: "POST", body: start });
+    const socket = new WebSocket(app.url.replace("http:", "ws:") + "/api/live");
+    t.after(() => socket.terminate());
+    await once(socket, "open");
+    socket.send(JSON.stringify({ token: fan, matchId: match.id }));
+    assert.equal(JSON.parse((await once(socket, "message"))[0]).type, "SUBSCRIBED");
+    const notification = once(socket, "message");
+    await post(path, start);
+    assert.deepEqual(JSON.parse((await notification)[0]), { type: "SCORE", matchId: match.id, version: 1 });
+    await save({ ...lineups, version: 1 }, 409);
+    await patch("matches/" + match.id, { cancelled: true }, 409);
+    const ball = { type: "BALL", version: 1, runs: 4 };
+    const scored = await post(path, ball);
+    await post(path, ball, 409);
+    assert.equal(scored.state.innings[0].runs, 4);
+    assert.equal((await api(path, 200, { token: fan })).version, 2);
+    const undone = await post(path, { type: "UNDO", version: 2 });
+    assert.equal(undone.state.innings[0].balls, 0);
+    assert.equal(undone.version, 3);
+    await post(path, { type: "UNDO", version: 3 }, 409);
+    assert.equal(await app.prisma.scoreEvent.count({ where: { matchId: match.id } }), 3);
+    assert.equal((await api("matches/" + match.id, 200)).match.setup.stage, "LIVE");
+});
+
+test("websocket rejects invalid sessions", { timeout: 5000 }, async () => {
+    const socket = new WebSocket(app.url.replace("http:", "ws:") + "/api/live");
+    await once(socket, "open");
+    socket.send(JSON.stringify({ token: "invalid", matchId: randomUUID() }));
+    assert.equal((await once(socket, "close"))[0], 1008);
+});
+
+test("two scorers posting the same revision only commit one delivery", async () => {
+    const { path, start } = await readyFixture("RACE");
+    await post(path, start);
+    const responses = await Promise.all([4, 6].map(runs => fetch(app.url + "/api/" + path, {
+        method: "POST",
+        headers: { Authorization: "Bearer " + admin, "Content-Type": "application/json" },
+        body: JSON.stringify({ version: 1, type: "BALL", runs }),
+    })));
+    assert.deepEqual(responses.map(r => r.status).sort(), [201, 409]);
+    const score = await api(path, 200, { token: fan });
+    assert.equal(score.version, 2);
+    assert.equal(score.state.innings[0].balls, 1);
+    assert.ok([4, 6].includes(score.state.innings[0].runs));
+});
+
+test("live API persists the innings break, next openers and winning result", async () => {
+    const { path, start, a, b, match } = await readyFixture("WIN");
+    let score = await post(path, start);
+    async function act(action) {
+        score = await post(path, { version: score.version, ...action });
+    }
+    for (let i = 0; i < 10; i++) {
+        await act({ type: "BALL", runs: 0, wicket: "LBW" });
+        if (i < 9) await act({ type: "BATTER", playerId: a[i + 2] });
+        if (i === 5) await act({ type: "BOWLER", playerId: b[1] });
+    }
+    assert.equal(score.state.status, "BREAK");
+    await act({ type: "NEXT_INNINGS", strikerId: b[0], nonStrikerId: b[1], bowlerId: a[1] });
+    const second = await app.prisma.innings.findFirst({ where: { number: 2, setup: { matchId: match.id } } });
+    assert.equal(second.strikerId, b[0]);
+    await act({ type: "BALL", runs: 0, extra: "WIDE" });
+    assert.equal(score.state.status, "FINISHED");
+    assert.equal(score.state.result, "Team WINB won by 10 wickets");
+    await act({ type: "UNDO" });
+    assert.equal(score.state.status, "LIVE");
+    assert.equal(score.state.innings[1].runs, 0);
 });

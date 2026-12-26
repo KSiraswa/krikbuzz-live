@@ -114,7 +114,10 @@ export default function MatchSetup({ match, players, roles, save }) {
       <h1>{homeTeam.name} <small>vs</small> {awayTeam.name}</h1>
       <p>{match.venue} · {new Date(match.startsAt).toLocaleString()}</p>
     </div>
-    {blocked ? <p role="alert">This fixture is unavailable. Check the teams and fixture status.</p> : <>
+    {match.score ? <section className="setup-box">
+      <h2>Match setup is locked</h2>
+      <Link to={'/matches/' + match.id + '/live'}>View scoreboard</Link>
+    </section> : blocked ? <p role="alert">This fixture is unavailable. Check the teams and fixture status.</p> : <>
       <nav className="setup-steps" aria-label="Setup steps">
         {steps.map((label, index) => <button key={label} type="button"
           disabled={pending || index > savedStep || index === step}
@@ -132,7 +135,8 @@ export default function MatchSetup({ match, players, roles, save }) {
           <dt>Non-striker</dt><dd>{onField(nonStrikerId)}</dd>
           <dt>Opening bowler</dt><dd>{onField(bowlerId)} · {bowling.name}</dd>
         </dl>
-        <Link to="/admin">Return to dashboard</Link>
+        <Link className="green-btn" to={'/matches/' + match.id + '/live'}>Open scoring</Link>
+        <p><Link to="/admin">Return to dashboard</Link></p>
       </section> : <form onSubmit={submit}>
         {step === 0 && <>
           {setup.stage === 'REVIEW' && <p className="squad-warning">The squads changed. Replace unavailable players and confirm both XIs again.</p>}

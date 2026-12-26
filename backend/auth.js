@@ -74,18 +74,15 @@ function createAuth({ prisma, secret }) {
         return { token, user };
     }
 
-    async function authenticate(req, res, next) {
-        const unauthorized = () => res.set("WWW-Authenticate", "Bearer")
-            .status(401).json({ error: "Please log in again." });
-        const token = /^Bearer ([^\s]+)$/i.exec(req.get("Authorization") || "")?.[1];
-        if (!token) return unauthorized();
+    async function verifySession(token) {
+        if (typeof token !== "string" || !token) return null;
         let claims;
         try {
             claims = jwt.verify(token, secret, { algorithms: ["HS256"], issuer, audience });
         } catch {
-            return unauthorized();
+            return null;
         }
-        if (!Number.isInteger(claims.exp) || !claims.sub || !claims.jti) return unauthorized();
+        if (!Number.isInteger(claims.exp) || !claims.sub || !claims.jti) return null;
 
         // Session state and current permissions always come from PostgreSQL.
         const session = await prisma.authSession.findUnique({
@@ -93,9 +90,17 @@ function createAuth({ prisma, secret }) {
             select: { user: { select: publicFields }, revokedAt: true, expiresAt: true },
         });
         if (!session || session.revokedAt || session.expiresAt <= new Date() ||
-            session.user.id !== claims.sub) return unauthorized();
+            session.user.id !== claims.sub) return null;
+        return { user: session.user, sessionId: claims.jti, expiresAt: claims.exp * 1000 };
+    }
+
+    async function authenticate(req, res, next) {
+        const token = /^Bearer ([^\s]+)$/i.exec(req.get("Authorization") || "")?.[1];
+        const session = await verifySession(token);
+        if (!session) return res.set("WWW-Authenticate", "Bearer")
+            .status(401).json({ error: "Please log in again." });
         req.user = session.user;
-        req.sessionId = claims.jti;
+        req.sessionId = session.sessionId;
         next();
     }
 
@@ -143,9 +148,10 @@ function createAuth({ prisma, secret }) {
         await prisma.authSession.update({
             where: { id: req.sessionId }, data: { revokedAt: new Date() },
         });
+        req.app.locals.live?.revoke(req.sessionId);
         res.sendStatus(204);
     });
-    return { router, authenticate };
+    return { router, authenticate, verifySession };
 }
 
 module.exports = { createAuth, allowRoles };

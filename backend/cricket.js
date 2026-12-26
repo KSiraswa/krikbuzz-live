@@ -3,7 +3,8 @@ const { Role, PlayerRole, MatchFormat } = require("@prisma/client");
 const isISO8601 = require("validator/lib/isISO8601");
 const { allowRoles } = require("./auth");
 const { RequestError, requireValue, id } = require("./cricket-validation");
-const { addMatchSetupRoutes, invalidateSetup, matchInclude, presentMatch, attachSetup, teams } = require("./match-setup");
+const { addMatchSetupRoutes, invalidateSetup, matchInclude, presentMatch, attachSetup, teams, requireUnstarted } = require("./match-setup");
+const { addScoreRoutes } = require("./score-routes");
 
 function text(value, label, max = 80) {
     requireValue(typeof value === "string" && value.isWellFormed() && !/\p{Cc}/u.test(value),
@@ -124,6 +125,7 @@ function createCricket(prisma) {
     const admin = allowRoles(Role.ADMIN);
     router.use(allowRoles(Role.FAN, Role.ADMIN));
     addMatchSetupRoutes(router, prisma, admin);
+    addScoreRoutes(router, prisma, admin);
 
     for (const [plural, model] of Object.entries({ teams: "team", players: "player", matches: "match" })) {
         const path = "/" + plural;
@@ -160,6 +162,7 @@ function createCricket(prisma) {
             const saved = await prisma.$transaction(async tx => {
                 const where = { id: key };
                 const current = key ? await tx[model].findUniqueOrThrow({ where }) : {};
+                if (key && model === "match") await requireUnstarted(tx, key);
                 await checkRelations(tx, model, { ...current, ...data });
                 if (key && model === "match") await invalidateSetup(tx, current, data);
                 const args = { data, include: model === "match" ? teams : include };

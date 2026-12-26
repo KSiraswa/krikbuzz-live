@@ -6,6 +6,7 @@ import CricketEditor from './CricketEditor'
 import './cricket.css'
 import AdminDashboard from './AdminDashboard'
 import MatchSetup from './MatchSetup'
+import LiveScore from './LiveScore'
 import './admin.css'
 
 const roles = {
@@ -74,7 +75,11 @@ function Match({ match, admin, players }) {
         {opening && <p>Opening batters · {names([opening.strikerId, opening.nonStrikerId])}<br />
           Opening bowler · {names([opening.bowlerId])}</p>}
       </details>}
-      {admin && <Link className="setup-link" to={'/admin/matches/' + match.id}>Match setup <ArrowRight /></Link>}
+      {(match.score || match.setup.stage === 'READY') && <Link className="score-link" to={'/matches/' + match.id + '/live'}>
+        {match.setup.stage === 'FINISHED' ? 'Result' : match.score ? 'Live score' :
+          admin ? 'Open scoring' : 'Follow match'} <ArrowRight />
+      </Link>}
+      {admin && !match.score && <Link className="setup-link" to={'/admin/matches/' + match.id}>Match setup <ArrowRight /></Link>}
     </>}
   </>
 }
@@ -108,12 +113,18 @@ function Directory({ section, data, admin, refresh, expired }) {
     if (section === 'players' && filter && row.role !== filter) return false
     if (section === 'matches' && filter) {
       const status = row.cancelled ? 'cancelled' : Date.parse(row.startsAt) < now ? 'past' : 'upcoming'
-      if (filter === 'ready' ? row.setup.stage !== 'READY' : status !== filter) return false
+      if (filter === 'ready') return row.setup.stage === 'READY' && matchesSearch(row)
+      if (filter === 'live') return ['LIVE', 'BREAK'].includes(row.setup.stage) && matchesSearch(row)
+      if (filter === 'finished') return row.setup.stage === 'FINISHED' && matchesSearch(row)
+      if (status !== filter || (filter === 'upcoming' && row.score)) return false
     }
+    return matchesSearch(row)
+  })
+  function matchesSearch(row) {
     const words = [row.name, row.code, row.city, row.venue, row.format, row.jerseyNumber,
       row.team?.name, row.team?.code, row.homeTeam?.name, row.awayTeam?.name, row.homeTeam?.code, row.awayTeam?.code]
     return words.join(' ').toLowerCase().includes(search.toLowerCase().trim())
-  })
+  }
 
   async function save(body) {
     try {
@@ -157,6 +168,7 @@ function Directory({ section, data, admin, refresh, expired }) {
       {section === 'matches' && <select aria-label="Status" value={filter} onChange={e => setFilter(e.target.value)}>
         <option value="">All matches</option><option value="upcoming">Upcoming</option>
         <option value="ready">Ready to score</option>
+        <option value="live">Live</option><option value="finished">Finished</option>
         <option value="past">Past start time</option><option value="cancelled">Cancelled</option>
       </select>}
       {admin && section !== 'matches' && <select aria-label="Visibility" value={archived ? 'archived' : 'active'}
@@ -166,7 +178,7 @@ function Directory({ section, data, admin, refresh, expired }) {
     </div>
     <div className="directory-list">
       {items.map(row => <article className="cricket-card" key={row.id}>
-        {admin && <button className="icon-btn edit" aria-label={'Edit ' + (row.name || row.homeTeam.name + ' vs ' + row.awayTeam.name)}
+        {admin && !row.score && <button className="icon-btn edit" aria-label={'Edit ' + (row.name || row.homeTeam.name + ' vs ' + row.awayTeam.name)}
           onClick={() => setEditor(row)}><Pencil /></button>}
         {row.cancelled && <strong className="cancelled">Cancelled</strong>}
         {section === 'teams' ? <Team team={row} /> : section === 'players' ? <Player player={row} /> :
@@ -192,6 +204,7 @@ export default function Cricket({ section, user, logout, busy }) {
   const { matchId } = useParams()
   const admin = user.role === 'ADMIN'
   const dashboard = section === 'admin'
+  const live = section === 'live'
   const match = data?.matches.find(item => item.id === matchId)
 
   async function saveSetup(body) {
@@ -234,7 +247,7 @@ export default function Cricket({ section, user, logout, busy }) {
 
   return (
     <div className="cricket">
-      <title>{dashboard ? 'Admin dashboard' : tabs[section].name} | Krikbuzz Live</title>
+      <title>{dashboard ? 'Admin dashboard' : live ? 'Live score' : tabs[section].name} | Krikbuzz Live</title>
       <header>
         <div className="cricket-bar">
           <Link to="/teams" className="brand"><img src="/ball.svg" alt="" width="38" height="38" />Krikbuzz <span>Live</span></Link>
@@ -254,7 +267,10 @@ export default function Cricket({ section, user, logout, busy }) {
           ? <MatchSetup key={match.id + ':' + match.setup.version} match={match} players={data.players}
             roles={roles} save={saveSetup} />
           : <p role="alert">Fixture not found. <Link to="/admin">Back to dashboard</Link></p>)}
-        {data && !dashboard && <Directory key={section} section={section} data={data} admin={admin} refresh={refresh}
+        {data && live && (match
+          ? <LiveScore key={match.id} match={match} admin={admin} request={request} />
+          : <p role="alert">Fixture not found. <Link to="/matches">Back to matches</Link></p>)}
+        {data && !dashboard && !live && <Directory key={section} section={section} data={data} admin={admin} refresh={refresh}
           expired={() => { saveToken(null); navigate('/login', { replace: true }) }} />}
       </main>
     </div>

@@ -87,6 +87,7 @@ model Match {
   startsAt   DateTime     @db.Timestamptz(3)
   cancelled  Boolean      @default(false)
   setups     MatchSetup[]
+  scores     ScoreEvent[]
 
   @@index([startsAt])
   @@index([homeTeamId, startsAt])
@@ -109,6 +110,7 @@ model MatchSetup {
   decision     TossDecision?
   members      PlayingMember[]
   innings      Innings[]
+  scores       ScoreEvent[]
 
   @@unique([matchId, version])
 }
@@ -142,4 +144,24 @@ model Innings {
   bowler        Player     @relation("FirstBowler", fields: [bowlerId], references: [id], onUpdate: Restrict)
 
   @@unique([setupId, number])
+}
+
+enum ScoreStatus {
+  LIVE
+  BREAK
+  FINISHED
+}
+
+model ScoreEvent {
+  matchId   String      @db.Uuid
+  match     Match       @relation(fields: [matchId], references: [id], onUpdate: Restrict)
+  version   Int
+  setupId   String      @db.Uuid
+  setup     MatchSetup  @relation(fields: [setupId], references: [id], onUpdate: Restrict)
+  status    ScoreStatus
+  action    Json
+  state     Json
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@id([matchId, version])
 }

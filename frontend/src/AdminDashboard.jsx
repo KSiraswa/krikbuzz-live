@@ -5,6 +5,7 @@ import { ArrowRight, CalendarDays, CheckCircle2, LogOut, Shield, UsersRound } fr
 const stages = {
   SCHEDULED: 'Pick XIs', LINEUPS: 'Record toss', TOSS: 'Set openers',
   READY: 'Ready', REVIEW: 'Review XIs', CANCELLED: 'Cancelled',
+  LIVE: 'Live', BREAK: 'Innings break', FINISHED: 'Finished',
 }
 
 function Metric({ icon: Icon, label, count, path }) {
@@ -15,13 +16,15 @@ function Metric({ icon: Icon, label, count, path }) {
 
 export default function AdminDashboard({ data, logout, busy }) {
   const [filter, setFilter] = useState('active')
-  const active = data.matches.filter(m => !m.cancelled)
+  const active = data.matches.filter(m => !m.cancelled && m.setup.stage !== 'FINISHED')
   const ready = active.filter(m => m.setup.stage === 'READY')
   const list = data.matches.filter(match => {
     if (filter === 'cancelled') return match.cancelled
     if (filter === 'ready') return match.setup.stage === 'READY'
-    if (filter === 'pending') return !match.cancelled && match.setup.stage !== 'READY'
-    return !match.cancelled
+    if (filter === 'pending') return !match.cancelled && !match.score && match.setup.stage !== 'READY'
+    if (filter === 'finished') return match.setup.stage === 'FINISHED'
+    if (filter === 'live') return ['LIVE', 'BREAK'].includes(match.setup.stage)
+    return !match.cancelled && match.setup.stage !== 'FINISHED'
   })
 
   return <>
@@ -42,6 +45,8 @@ export default function AdminDashboard({ data, logout, busy }) {
           <option value="active">Active fixtures</option>
           <option value="pending">Needs setup</option>
           <option value="ready">Ready to score</option>
+          <option value="live">In progress</option>
+          <option value="finished">Finished</option>
           <option value="cancelled">Cancelled</option>
         </select>
       </div>
@@ -53,6 +58,8 @@ export default function AdminDashboard({ data, logout, busy }) {
         </div>
         <span className={'step-label ' + match.setup.stage}>{stages[match.setup.stage]}</span>
         {match.cancelled ? <Link to="/matches?status=cancelled">Manage <ArrowRight /></Link>
+          : match.score || match.setup.stage === 'READY' ? <Link to={'/matches/' + match.id + '/live'}>
+            {match.setup.stage === 'FINISHED' ? 'Result' : 'Scoring'} <ArrowRight /></Link>
           : <Link to={'/admin/matches/' + match.id}>Open setup <ArrowRight /></Link>}
       </div>)}
       {!list.length && <div className="no-fixtures">
