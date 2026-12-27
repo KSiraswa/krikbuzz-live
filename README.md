@@ -8,7 +8,10 @@ Admins manage squads, prepare playing XIs and record match events. The
 scoring engine supports T10, T20, ODI and Test matches.
 
 Live production app: **[krikbuzz-live-production-55d0c841.up.railway.app](https://krikbuzz-live-production-55d0c841.up.railway.app)**
-Local fallback demo: [127.0.0.1:5000/matches/demo/live](http://127.0.0.1:5000/matches/demo/live) after signing in.
+
+[GitHub source](https://github.com/KSiraswa/krikbuzz-live) · [Release evidence and judge checklist](FINAL_SUBMISSION.md)
+
+For a database-independent rehearsal, run `node scripts/local-demo.js` after building. Open the printed signup link, register a temporary account, and optionally confirm `GRANT` at the local prompt. The loopback server uses an isolated PostgreSQL database in memory and loads the two squads and T10 setup. Ctrl+C ends the demo and discards that local state.
 The demo replays a recorded T10 game every two seconds, one delivery at a time.
 The Overview page includes match chat, free live predictions and a scoring quiz.
 
@@ -17,8 +20,8 @@ The Overview page includes match chat, free live predictions and a scoring quiz.
 - [Architecture guide](ARCHITECTURE.md) — system layers, Mermaid diagram, Neon schema and AI pipeline.
 - [API documentation](API_DOCUMENTATION.md) — REST endpoints, WebSocket protocol and error codes.
 - [Deployment guide](DEPLOYMENT.md) — Railway/Render setup, environment variables and Neon migration steps.
-- [AI walkthrough](AI_WALKTHROUGH.md) — 15–20 minute competition demo script, AI explanations and 30 judge Q&As.
-- [Audit report](AUDIT_REPORT.md) — test results, load performance, compliance matrix and pre-deployment checks.
+- [AI walkthrough](AI_WALKTHROUGH.md) — 5, 10 and 15–20 minute presentations, AI explanations and 38 judge questions.
+- [Audit report](AUDIT_REPORT.md) — test results, load measurements and verification limits.
 - [Final submission](FINAL_SUBMISSION.md) — competition submission checklist and verified status.
 
 ## Production release
@@ -93,8 +96,8 @@ The core application runs on a single instance with only `DATABASE_URL` and
 - **Optional Gemini Q&A fallback (`GEMINI_API_KEY`, `GEMINI_MODEL`):** By
   default, Ask Krikbuzz runs completely locally without an external AI key.
   If `GEMINI_API_KEY` is configured, unclassified match questions are sent
-  with a 3.5-second timeout and compact grounded match statistics, falling back
-  automatically to the local classifier if unavailable or out of scope.
+  with compact match statistics and player names. The request times out after
+  3.5 seconds. Local answers remain available during provider failures.
 
 ## Ask Krikbuzz
 
@@ -119,7 +122,7 @@ The interactive assistant runs locally in the browser by default. A nearest-neig
 classifier uses TF-IDF weights for words and word pairs to match English questions
 and safe cricket paraphrases against labelled examples in `frontend/src/questionModel.js`.
 The topic selects a deterministic calculation in `frontend/src/matchInsights.js` using
-the same authenticated match report as the scorecard. If a question is not matched locally,
+the same authenticated match report as the scorecard. For unclassified questions,
 the UI calls `POST /api/matches/:id/ask`, which uses optional server-side `GEMINI_API_KEY`
 fallback when configured. Status badges clearly distinguish **Local stats**, **Gemini fallback**,
 **Grounded answer**, **Unsupported question** and **AI service unavailable**. The UI also

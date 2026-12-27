@@ -32,7 +32,7 @@
 
 1. Before database operations, check Neon Console backups / Point-in-Time Restore (branch restore) on your Neon project (`silent-tree-89738070` / branch `br-super-sky-bsgw4yxg`).
 2. All 7 Prisma migrations (through `20261227120000_fan_predictions`, which creates `"Prediction"` and its two indexes) are already applied on `neondb` (`silent-tree-89738070`).
-3. Verify schema readiness (or apply migrations on a brand-new database) from `backend/`:
+3. Verify schema readiness (or apply migrations on a brand-new database) from the repository root:
    ```sh
    npm run db:status --prefix backend
    npm run db:check --prefix backend
@@ -45,17 +45,24 @@
 2. Connect the GitHub repository (`main` branch, root directory `/`) in Railway or Render (`railway.json` / `render.yaml` already configure `npm run release`, `node backend/production-server.js`, and `/api/ready`).
 3. Configure the required environment variables (`NODE_ENV=production`, `DATABASE_URL`, `JWT_SECRET`, `TRUST_PROXY_HOPS`). Optionally add `GEMINI_API_KEY` for fallback Q&A or `VAPID_SUBJECT`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` for Web Push wicket alerts. Deploy as a single backend instance initially; leave `REDIS_URL` unset unless provisioning a real Redis service (real multi-instance Redis remains unverified locally without a live Redis server).
 4. Trigger deploy and wait for `/api/ready` to return `200 {"status":"ready"}`.
-5. Register your initial account in the deployed UI, then promote the first Admin from a trusted local terminal pointing at the Neon `DATABASE_URL` (only works while 0 Admins exist):
+5. Use your registered email on the deployed UI, then promote the first Admin from a trusted local terminal pointing at the Neon `DATABASE_URL` (only works while 0 Admins exist):
    ```sh
-   npm run admin:first --prefix backend
+   npm.cmd run admin:first --prefix backend
    ```
-6. After explicit approval for seeding demo fixtures in production, run the idempotent demo seed script:
+   In PowerShell, enter the registered address and type `GRANT` exactly. Refresh Account and check for the Admin dashboard. Blank input or a different confirmation cancels. If Prisma reports P2028, check `db:check` and retry. The CLI has separate 15 second transaction acquisition and execution limits. Never pass credentials on the command line.
+6. Production seeding was declined for this release. Use `node scripts/local-demo.js` for rehearsal. Only on a separately approved database, the idempotent seed command is
    ```sh
    npm run seed:demo --prefix backend
    ```
 7. Verify over the live public `https://` URL (`https://krikbuzz-live-production-55d0c841.up.railway.app`):
-   - `GET /api/health` (`200`) and `GET /api/ready` (`200`).
+   - [Health](https://krikbuzz-live-production-55d0c841.up.railway.app/api/health) and [readiness](https://krikbuzz-live-production-55d0c841.up.railway.app/api/ready) must return 200. Compare `X-Release` on readiness with `git ls-remote origin refs/heads/main`. The app accepts only a full hexadecimal [Railway Git commit SHA](https://docs.railway.com/variables/reference). An unchanged JS bundle alone cannot identify the release.
    - Signup/login, `/admin` access (Admin) vs denied (Fan).
    - `/matches/demo/live` shows **Connected** (`wss://`), advances every 2s, replays on reconnect.
    - Live Fan Predictions, Scoring Quiz, Leaderboard, and moderated Fan Chat.
    - Scorecard, Commentary filters, Ask AI, Voice Ask (Chrome/Edge over HTTPS), and Offline Scorecard reload.
+
+## Hosting capacity and test scope
+
+The repository specifies the readiness timeout but no CPU or memory quota. Check [Railway usage and replica limits](https://docs.railway.com/pricing/cost-control) in the service dashboard before capacity planning. A short demo run does not establish sustained capacity. No settings or spending limits were changed.
+
+The hosted script creates one persistent QA Fan and revokes its session in cleanup. It measures 50 sockets across ten scheduled deliveries with one reconnect. Further hosted runs require separate approval. See [measured results](AUDIT_REPORT.md).

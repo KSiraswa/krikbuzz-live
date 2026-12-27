@@ -17,6 +17,9 @@ flowchart LR
   Scoring --> PG["Neon PostgreSQL (PrismaNeon)"]
   Auth --> PG
   Room --> PG
+  WS --> Auth
+  WS --> Room
+  Browser --> Insights["Local player lookup, intent and highlight ranking"]
   WS <-->|Optional REDIS_URL| Redis["Redis Pub/Sub Relay"]
 ```
 
@@ -34,7 +37,7 @@ flowchart LR
 
 ## 3. Data Model Summary
 
-- **`User` & `AuthSession`:** Identity, `Role` (`FAN` mapped to DB `USER`, `ADMIN`), per-session revocable tokens.
+- **`User` & `AuthSession`:** Identity, `Role` (`FAN` mapped to DB `USER`, `ADMIN`), per-session revocable tokens. The first Admin requires an interactive terminal and exact GRANT confirmation. A serializable read and update checks for an existing Admin and a registered address. Prisma allows 15 seconds to acquire a pooled transaction.
 - **`Team`, `Player`, `Match`, `MatchSetup`, `PlayingMember`, `Innings`:** Normalized fixtures, versioned 11-player lineups, toss decisions, and opening batters/bowler.
 - **`ScoreEvent`:** Immutable append-only event log per `(matchId, version)` storing action + full state snapshot for deterministic auditability, replay, and `UNDO`.
 - **`DemoStream`:** Single persisted demo recording (`startedAt`, `actions`, `advances`) reconstructed deterministically on any server restart.
@@ -45,11 +48,14 @@ flowchart LR
 
 - **Zero-dependency core:** All commentary emphasis (`backend/language.js`), chat moderation (`backend/language.js`), question intent classification (`frontend/src/questionModel.js`), and highlight ranking/statistics (`frontend/src/matchInsights.js`) run deterministically in-process without external APIs.
 - **Scoring & report independence:** `POST /api/matches/:id/score` commits `ScoreEvent` rows without calling AI commentary, and `room.sharedReport(matchId)` deduplicates concurrent report builds. Report generation catches commentary errors and falls back to `describe()`, while `demo.js` builds commentary lazily on report/ball reads.
-- **Optional Gemini fallback (`backend/gemini.js` & `frontend/src/MatchAssistant.jsx`):** `MatchAssistant` runs `insights.explain()` locally first and only forwards `unclassified` queries to `POST /api/matches/:id/ask`. On the backend, `resolveWithFallback()` uses `GEMINI_API_KEY` when configured (`3.5s` timeout), passes compact non-sensitive scorecard JSON, and returns structured `{ answer, status, source }` states (`matched`, `gemini`, `gemini_unavailable`, `unsupported`) so the UI never fabricates statistics or masks unavailable AI keys.
+- **Question routing** starts with roster and player patterns. TF-IDF vectors of words and word pairs use cosine similarity to select a topic at 0.45 or higher with a margin of at least 0.05. Report calculations supply the answer. Only unclassified questions go to `/ask`, which repeats the check on the server.
+- **Optional Gemini** receives the question and a compact innings report including player names, with a 3.5 second timeout. The prompt asks for grounded answers but generated claims are not independently validated. See [API states](API_DOCUMENTATION.md).
+- **Commentary** uses one nearest numeric example to choose a template family. **Highlights** use the three nearest labelled examples by weighted squared distance for each ball, then return the three highest scoring balls in time order. **Moderation** combines pattern rules with a smoothed multinomial Naive Bayes score.
+- **Revisions and reconnects** follow [the WebSocket protocol](API_DOCUMENTATION.md). One in-flight promise per manual match shares report work. The server discards it on completion or invalidation. Manual corrections append a new state at the next version. Prediction settlement runs after the score transaction and can retry on leaderboard reads.
 
 ## 5. Security Boundaries
 
 - Secrets (`DATABASE_URL`, `JWT_SECRET`, `VAPID_PRIVATE_KEY`, `GEMINI_API_KEY`, `REDIS_URL`) stay strictly server-side (`backend/.env` is Git-ignored).
-- All user inputs are strictly schema-validated (unknown fields rejected, UUIDs validated, React escapes rendered text).
+- Routes validate fields and identifiers. Scoring rejects unexpected action fields. React renders chat as text.
 - Production CSP restricts origins (`default-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`, `connect-src 'self'`).
-- Rate limits guard signup/login (`20` / 15 min) and chat (`5` / 10 sec serialized per user in PostgreSQL).
+- Rate limits guard signup and failed logins (`20` / 15 min) and chat (`5` / 10 sec serialized per user in PostgreSQL).

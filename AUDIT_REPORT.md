@@ -1,77 +1,60 @@
-# Krikbuzz Live — Verification & Audit Report
+# Release verification · 27 December 2026
 
-**Repository:** `KSiraswa/krikbuzz-live` (`main`)
-**Public Production URL:** `https://krikbuzz-live-production-55d0c841.up.railway.app`
-**Neon Database Project:** `silent-tree-89738070` / branch `br-super-sky-bsgw4yxg` / `neondb` (`ep-long-truth-bsgylvnr`, 6-hour recovery window)
-**Verified Deployed Commit:** `afe3aa4216b266494ea648be510319cd571c7c4b` (`afe3aa4`, *(docs updated afterwards)*)
+[Public site](https://krikbuzz-live-production-55d0c841.up.railway.app) · [GitHub main](https://github.com/KSiraswa/krikbuzz-live) · [Tested server commit](https://github.com/KSiraswa/krikbuzz-live/commit/4434c919a2c5519ce6791f70f1ff63936d0e933e)
 
----
+## Handoff and database
 
-## 1. Executive Summary & Remediation Status
+The working tree was clean at `953168f` and matched GitHub. That commit already extended the CLI transaction wait. A read-only reproduction against the configured pooled Neon endpoint isolated the problem.
 
-All P1 fixes and approved P2 improvements have been implemented and verified locally against isolated PostgreSQL instances (`@electric-sql/pglite`) and headless Chromium (`playwright-core`).
-
-### P1 Fixes Implemented & Verified
-1. **Stale error clearing:** `FanRoom.jsx` clears stale quiz/room errors upon successful `load()`; `FanDashboard.jsx` clears stale team errors and retries `loadTeams()` cleanly on successful match-centre recovery.
-2. **UI `/ask` fallback + optional Gemini integration:** `MatchAssistant.jsx`, `MatchReport.jsx`, `LiveScore.jsx`, `backend/gemini.js` (`resolveWithFallback`), and `backend/room.js` connect Ask AI to `POST /api/matches/:id/ask` for `unclassified` queries while preserving local TF-IDF stats (`matchInsights.js`) as the default.
-3. **Clear AI status separation:** Status badges (`Local stats`, `Gemini fallback`, `Grounded answer`, `Unsupported question`, `AI service unavailable`, `Checking`) distinguish valid local answers, optional Gemini answers, out-of-scope queries, and missing/unreachable AI keys without fabricating data.
-4. **Improved NLU & player queries:** `questionModel.js` adds safe paraphrases/synonyms (`match recap`, `what is the run rate`, `current batting partnership`, `previous delivery`, `who is winning`, etc.) without degrading intent margins. `matchPlayers()` in `matchInsights.js` handles full names, unambiguous single-token first-name/surname queries, multi-player disambiguation prompts, and strict absent-player refusal (never falling back to team totals).
-5. **PWA notifications & icon fix:** `frontend/sw.js` uses `/icon-192.png` for push icon/badge and updates `notificationclick` to focus/navigate an existing same-origin authenticated window before falling back to `clients.openWindow`.
-6. **Regression suite expanded:** Updated/added unit and integration tests in `frontend/test/matchInsights.test.js`, `backend/test/gemini.test.js`, `backend/test/room.test.js`, `backend/test/alerts.test.js`, `backend/test/seed.test.js`, and `scripts/browser-check.js`.
-
-### P2 Edge Cases Resolved
-- **Missed demo wicket ticks (`backend/live.js`):** `tick()` iterates over missed demo deliveries between prior and current versions (bounded at 20 balls) so wicket push alerts fire reliably.
-- **Report deduplication (`backend/room.js`, `match-reports.js`, `score-routes.js`):** `room.sharedReport()` coalesces concurrent in-flight report computations and invalidates cleanly on score/undo commits.
-- **Partial-over & UNDO prediction consistency (`backend/quiz.js`):** `overBracket()` returns `"VOID"` when an innings ends before the predicted over finishes; `settlePredictions()` coalesces concurrent requests via `WeakMap` and performs grouped updates inside `$transaction`.
-- **Network & CLI Transaction Resilience:** `first-admin.js` and `seed-demo.js` set explicit `maxWait: 15000` on `Serializable` transactions so cold Neon `-pooler` starts do not fail at Prisma's `2000 ms` default `maxWait` (`P2028`), while `formatSetupError()` reports safe error codes (`P2028`/`P2034`/`P1001`) without leaking database URLs. Auto-retries and stale error state clearing are verified on dashboard/fan room reloads.
-
----
-
-## 2. Database, Stack & Environment Truth Table
-
-Previously identified documentation mismatches have been corrected across all markdown docs:
-
-| Component | Verified Reality in Codebase |
+| Check | Observation |
 | --- | --- |
-| **Neon Migrations** | **7/7 migrations applied** (`20261227120000_fan_predictions` is already applied on `neondb`; `db:status` reports up to date). |
-| **Automated Test Database** | Isolated in-process PostgreSQL via **`@electric-sql/pglite`** (`PGLiteSocketServer`), **not** SQLite. |
-| **Offline Scorecard Cache** | Tab-scoped non-PII JSON in **`sessionStorage`** (`frontend/src/offline.js`), **not** `localStorage`. |
-| **Security Headers** | Custom Express middleware in **`backend/production.js`** (`CSP`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`), **not** `helmet`. |
-| **Pub/Sub Relay Client** | Optional **`ioredis`** client (`backend/relay.js`), **not** `@upstash/redis`. |
-| **Demo Seed Data (`seed:demo`)** | `backend/scripts/seed-demo.js` tested against PGlite (`seed.test.js`); live Neon check (`db:check` OK, `db:status` 7/7) confirms `5` Fan users (`1` non-test registered user + `4` QA verification accounts), `0` Admins, `0` Teams, `0` Matches (not seeded yet pending authorization). |
-| **Optional Gemini Key** | `GEMINI_API_KEY` not configured in local `.env`; mock fallback tests pass (`gemini.test.js`), **live Gemini API unverified without key**. |
-| **Optional VAPID Web Push** | Local VAPID keypair generated safely into git-ignored `backend/.env` (never committed or printed); mock subscription tests pass (`alerts.test.js`), **live HTTPS browser delivery unverified pending public deploy**. |
-| **Optional Redis Relay** | `REDIS_URL` unset; deploy single-instance initially; **real multi-instance Redis unverified live**. |
+| Simple connectivity | `npm run db:check --prefix backend` passed both checks. |
+| Previous transaction settings | Prisma P2028 during transaction acquisition after 2,077 ms, before the first account query. |
+| Revised settings | Serializable transaction acquired after 2,288 ms and completed after 6,327 ms, read-only. The first-Admin script allows 15 seconds each for acquisition and execution. Shared Prisma acquisition now also allows 15 seconds. |
+| Account checks | One non-example registration matched the normalized lookup. Zero Admins at verification. The operator must independently confirm ownership. No role changes were made on Neon. |
+| Permissions and role mapping | SELECT and role UPDATE privileges present. Row security inactive for the connection. PostgreSQL USER maps to FAN and ADMIN maps to ADMIN. |
+| Schema | All seven completed migration checksums matched the repository, including `20261227120000_fan_predictions`. Prisma `db:status` independently reported up to date. |
+| Fixture | The initial production inventory had no custom teams, players or fixtures. No production seed was run. The public looping replay uses DemoStream. |
 
----
+A successful query can coexist with a transaction acquisition timeout. The reproduction establishes a timing failure. It does not identify which part of network, pool or database startup consumed the time. Errors now distinguish start timeout, closed transaction, permissions, schema and conflicts without printing driver messages.
 
-## 3. Verified Build, Test, Audit & Probe Evidence
+## Local verification
 
-All checks below ran after source code changes:
-
-| Check | Command | Observed Result |
+| Command | Scope | Result |
 | --- | --- | --- |
-| **Production Build** | `npm run build` | Exit `0` — Prisma Client generated; Vite built `frontend/dist`. |
-| **Full Automated Suite** | `npm test` | Exit `0` — **68/68 passed** (`0` ESLint errors, `9/9` frontend unit, `55/55` backend tests on PGlite, `4/4` release tests). |
-| **Browser Check** | `npm run test:browser` | Exit `0` — Passed at desktop (`1280×900`) and mobile (`390×844`) viewports against compiled production server. |
-| **Dependency Audit** | `npm audit` (`.`, `backend`, `frontend`) | Exit `0` — **0 vulnerabilities** reported across all three workspaces. |
-| **Extra Security & API Probe** | `node dist/audit/extra.cjs` | Exit `0` (`EXTRA=0`) — Auth 401/403, WS bad token `1008`, chat rate limit (`429`), NB moderation (`422`), absent/single-token AI Q&A, 131 demo balls (`0` failures). |
-| **AI Failure Isolation Probe** | `node dist/audit/localmodel.cjs` | Exit `0` (`LOCAL=0`) — Scoring & reports keep returning `200` when commentary throws in disposable server process. |
-| **UI Accessibility & PWA Probe** | `node dist/audit/ui.cjs` | Exit `0` (`UI=0`) — Keyboard flow, `[0,0,0,0]` overflow across tabs, 3 highlights matching commentary, voice button `1`, SW/manifest valid, offline scorecard reload `true`. |
-| **Restart & Dual-Process Probe** | `node dist/audit/restart.cjs` | Exit `0` (`RESTART=0`) — Identical manual, demo, and chat state restored after server restart; dual-process DB continuity verified. |
-| **50-User Concurrent WS Load** | `node dist/audit/load.cjs` | Exit `0` (`LOAD=0`) — **50** clients, **500/500** expected deliveries received, **0** missing, **0** duplicates, **0** out-of-order; latency min **28 ms**, median **70 ms**, P95 **111 ms**, max **113 ms**; reconnect replay `equal:true, scoreAgrees:true`. |
+| `npm run build` | Prisma Client and Vite production assets with service worker | Passed |
+| `npm test` | ESLint, 9 frontend, 58 backend, 4 release tests | **71/71 passed** |
+| `npm run test:browser` | Installed Chrome, production bundle, disposable PostgreSQL, 1366×800 and 320×720 | Passed |
+| `node scripts/local-demo.js` | Loopback rehearsal with isolated database and demo seed | Readiness 200 |
+| Secret and file review | Tracked and proposed files checked for local secret values, key formats and environment files | No matches, backend/.env ignored |
 
----
+- **Roles and scoring** — Signup, login, revocation, protected routes, Fan dashboard and history, Admin dashboard, manual score, correction and two simultaneous browser contexts passed. A six appeared in the Fan answer and reverted to zero after undo. Scoring tests cover innings changes, results, wickets, legal balls and stale revisions.
+- **Fan features** — Tests cover free predictions, locking, settlement, quiz, leaderboard, moderated chat, rate limits, commentary and report reconstruction.
+- **AI** — Tests cover question paraphrases, player ambiguity and absence, innings totals, highlight ranking, scoring corrections, commentary failure isolation and mocked Gemini behavior. Voice transcript and microphone denial used a browser test double.
+- **PWA** — Chrome reported no installability errors on the compiled app and the public site. Local offline scorecard reload, reconnect, cache exclusions and logout clearing passed. No persistent app installation was performed.
+- **Fixture** — Two isolated seed passes produced exactly two teams, 22 players and one T10 match. Each XI has 11 players. Emerald bats first with Aarav Sharma and Rohan Kulkarni facing Deepak Hooda. Conflicts on an occupied team code or a changed setup abort safely.
+- **Alerts** — Local VAPID settings were present. Automated tests exercised opted-in notifications, deduplication, missed ticks and revocation using a substitute push transport. Physical device delivery remains unverified.
 
-## 4. Live Hosted Verification & Remaining Manual Gates
+## Railway and performance
 
-### Verified Live on Railway (`https://krikbuzz-live-production-55d0c841.up.railway.app`)
-- HTTP `/`, `/api/health`, `/api/ready`, `/manifest.webmanifest`, `/sw.js` all `200 OK` (`server: railway-hikari`, bundle `/assets/index-2cozo9Ji.js`).
-- Auth & RBAC (`signup` `201`, `login` `200`, `logout` `204` -> `401`, Fan blocked from Admin routes `403`), live WSS + `?since=` reconnect replay (`SUBSCRIBED:6090` -> `ball:6095`), live score ticks, Quiz & Over prediction automatic settlement (`OVER:47:2:7`), Fan chat moderation (`422` block / `201` accept), Ask AI (local + single-player `Ravi` + absent `Sachin`), 3 highlights, Voice mic button, Service Worker + Offline scorecard reload & recovery, and mobile (`390×844`) `0` horizontal overflow all verified live.
-- Production `GET /api/teams`, `/players`, `/matches` currently show `0` custom teams/players/fixtures (`demo` only); optional `VAPID_*` (`alerts.hasPublicKey: false`) and `GEMINI_API_KEY` are unset on Railway.
+Railway reported successful deployment through the GitHub commit status for `4434c919a2c5519ce6791f70f1ff63936d0e933e`. The running application returned that full SHA in `X-Release`. The homepage, liveness, readiness, manifest and service worker returned 200. Anonymous access to matches returned 401. The public WebSocket accepted the TLS connection and closed a missing-token request with 1008. Readiness probes core tables. Separately, the QA session was visible on the configured Neon database.
 
-### Remaining External / Manual Gates
-1. **First Admin Promotion:** Local Neon connectivity (`db:check` & `db:status` `7/7`), permissions (`neondb_owner` `SELECT`/`UPDATE`), enum (`USER`/`ADMIN`), and `first-admin.js` cold-Neon `maxWait: 15000` fix are all verified (`0` Admins, `1` non-test registered account present). Run interactively: `npm run admin:first --prefix backend`.
-2. **Production Neon Demo Seed Approval:** Approve running `npm run seed:demo --prefix backend` against Neon if you want `Emerald Strikers` vs `Crimson Royals` seeded into production.
-3. **Controlled Hosted Load-Test Approval:** Run `node scripts/hosted-load-check.js https://krikbuzz-live-production-55d0c841.up.railway.app` once authorized.
-4. **Final Competition Submission:** Explicit user confirmation before submitting.
+The original local benchmark used 50 distinct authenticated Fans and a ten-ball window crossing the recording boundary. The local workspace harness was `dist/audit/load.cjs` (ignored). The tracked suite also exercises 50 sockets in a shorter window. The [hosted script](scripts/hosted-load-check.js) uses one QA Fan per run and measures independent connections to the demo. This is a short functional load check. No sustained throughput or capacity limit was measured.
+
+| Run | Concurrent clients | Balls × clients | Received | Missing / duplicate / out of order | Median / P95 / max |
+| --- | --- | --- | --- | --- | --- |
+| Local, 50 distinct users | 50 | 10 × 50 | 500/500 | 0 / 0 / 0 | 80 / 118 / 119 ms from scheduled delivery |
+| Railway, one Fan session | 50 | 10 × 50 | 500/500 | 0 / 0 / 0 | 253 / 259 / 287 ms ping round trip |
+
+**Reconnect** succeeded on both runs. Local scheduled latency and hosted network round-trip time measure different things. Hosted fan-out spread from the first observed copy per ball was 2 / 11 / 27 ms (median / P95 / maximum).
+
+### Timing and recovery details
+
+- **Local** — Sequences 127–136 crossed a recording boundary. Minimum delay was 13 ms. Rejoining after 136 returned 137–139, acknowledged 139 and received 140 live. HTTP replay, latest score and the other 49 clients agreed. The shorter automated check also received 150/150.
+- **Railway first attempt** — A simultaneous connection attempt ended with a generic error before producing metrics. The failure stage was not captured. Do not claim a successful simultaneous connection burst.
+- **Railway approved retry** — Five connections at a time authenticated by first frame. All 50 were open for sequences 10355–10364. A reconnect after 10364 replayed 10365–10367 before acknowledgement, matching HTTP history, and 10368 arrived live. Maximum observed gap was 2,042 ms on a two-second schedule. All 50 ping samples returned. Each attempt created one persistent QA Fan and both sessions were verified revoked. Neither run modified a score or seeded a fixture.
+- **Clock caveat** — Hosted receive time minus scheduled demo time gave −14 / 46 / 77 / 88 ms (minimum / median / P95 / maximum). Manual advances remained zero. The negative sample shows that cross-machine timestamps cannot establish one-way latency here. Use the ping and relative arrival measurements instead.
+
+## Limits
+
+The runtime reported no public push key. Local Gemini and Redis were unset. Live Gemini, multi-replica Redis, physical microphone capture, device installation and end-to-end push delivery were not demonstrated. Chrome tested voice success and denial with a substitute recognizer. The private Railway replica settings and usage allowance were unavailable. See [deployment notes](DEPLOYMENT.md) for capacity checks. No plan, credentials, migrations or hosting settings were changed.

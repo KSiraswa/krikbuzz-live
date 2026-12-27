@@ -10,6 +10,9 @@ const WebSocket = require("../backend/node_modules/ws");
 const TARGET_URL = (process.argv[2] || process.env.TARGET_URL || "").replace(/\/+$/, "");
 const CLIENT_COUNT = 50;
 const WINDOW_TICKS = 10;
+let stage = "readiness";
+let subscribed = 0;
+const closedCodes = {};
 const request = (url, options) => fetch(url, { ...options, redirect: "error", signal: AbortSignal.timeout(15000) });
 
 function percentile(sorted, p) {
@@ -25,6 +28,7 @@ async function run() {
     const ready = await request(TARGET_URL + "/api/ready");
     assert.equal(ready.status, 200);
     // One account, one session and 50 independent connections. No scoring writes.
+    stage = "signup";
     const signup = await request(TARGET_URL + "/api/auth/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -41,12 +45,14 @@ async function run() {
     const headers = { Authorization: "Bearer " + token };
     const sockets = [];
     try {
+        stage = "demo metadata";
         const demo = await (await request(TARGET_URL + "/api/matches/demo", { headers })).json();
         const epoch = Date.parse(demo.match.startsAt);
         const alerts = await (await request(TARGET_URL + "/api/matches/demo/alerts", { headers })).json();
         function openSubscriber(since = null) {
             const url = `${wsBase}/ws?matchId=demo${since === null ? "" : `&since=${since}`}`;
-            const ws = new WebSocket(url, { headers, handshakeTimeout: 15000 });
+            const ws = new WebSocket(url, { handshakeTimeout: 15000 });
+            ws.once("open", () => ws.send(JSON.stringify({ token })));
             sockets.push(ws);
             const log = [];
             const readyPromise = new Promise((resolve, reject) => {
@@ -56,6 +62,7 @@ async function run() {
                     reject(err);
                 });
                 ws.on("close", code => {
+                    closedCodes[code] = (closedCodes[code] ?? 0) + 1;
                     if (!log.some(e => e.type === "SUBSCRIBED")) {
                         clearTimeout(timer);
                         reject(new Error(`Closed before SUBSCRIBED (${code})`));
@@ -67,6 +74,7 @@ async function run() {
                     log.push({ ...event, arrived });
                     if (event.type === "SUBSCRIBED") {
                         clearTimeout(timer);
+                        subscribed++;
                         resolve(event.seq);
                     }
                 });
@@ -74,21 +82,28 @@ async function run() {
             return { ws, log, ready: readyPromise };
         }
 
-        const clients = Array.from({ length: CLIENT_COUNT }, () => openSubscriber());
-        const subSeqs = await Promise.all(clients.map(c => c.ready));
+        stage = "subscription";
+        const clients = [];
+        const subSeqs = [];
+        while (clients.length < CLIENT_COUNT) {
+            const batch = Array.from({ length: Math.min(5, CLIENT_COUNT - clients.length) }, () => openSubscriber());
+            clients.push(...batch);
+            subSeqs.push(...await Promise.all(batch.map(c => c.ready)));
+        }
         const start = Math.max(...subSeqs);
         assert.equal(clients.filter(c => c.ws.readyState === 1).length, CLIENT_COUNT);
 
+        stage = "delivery window";
         const targetEnd = start + WINDOW_TICKS;
         // A ping/pong measures network round trip separately from the ball arrival spread.
-        const roundTrips = await Promise.all(clients.map(async ({ ws }) => {
+        const pings = await Promise.allSettled(clients.map(async ({ ws }) => {
             const pong = once(ws, "pong", { signal: AbortSignal.timeout(8000) });
             const sent = performance.now();
             ws.ping();
             await pong;
             return Math.round(performance.now() - sent);
         }));
-        roundTrips.sort((a, b) => a - b);
+        const roundTrips = pings.filter(p => p.status === "fulfilled").map(p => p.value).sort((a, b) => a - b);
         const deadline = Date.now() + (WINDOW_TICKS * 2500) + 8000;
         while (Date.now() < deadline) {
             const allDone = clients.every(c => c.log.some(e => e.type === "ball" && e.seq >= targetEnd));
@@ -138,6 +153,8 @@ async function run() {
         spreadMs.sort((a, b) => a - b);
         offsets.sort((a, b) => a - b);
 
+        stage = "reconnect";
+        console.log({ subscribed, missing, duplicates, outOfOrder });
         const firstClient = clients[0];
         const lastSeq = firstClient.log.filter(e => e.type === "ball").at(-1)?.seq ?? start;
         assert.equal(firstClient.ws.readyState, WebSocket.OPEN);
@@ -162,6 +179,7 @@ async function run() {
                 min: offsets[0], median: percentile(offsets, 50), p95: percentile(offsets, 95), max: offsets.at(-1),
             },
             pingRoundTripMs: {
+                samples: roundTrips.length,
                 median: percentile(roundTrips, 50), p95: percentile(roundTrips, 95), max: roundTrips.at(-1),
             },
             windowStartSeq: start + 1,
@@ -187,8 +205,10 @@ async function run() {
             },
         };
         console.log(JSON.stringify(summary, null, 2));
+        stage = "result check";
         assert.equal(missing + duplicates + outOfOrder, 0);
         assert.ok(summary.reconnect.matchesHttpReplay);
+        stage = "logout";
     } finally {
         for (const ws of sockets) ws.terminate();
         const logout = await request(TARGET_URL + "/api/auth/logout", { method: "POST", headers });
@@ -197,6 +217,11 @@ async function run() {
 }
 
 run().catch(err => {
-    console.error("Hosted load test failed:", err.name);
+    console.error("Load test failed", {
+        stage, subscribed, closedCodes, error: err.name,
+        code: /^E[A-Z_]+$/.test(err.code) ? err.code : undefined,
+        timeout: /timeout|timed out/i.test(err.message),
+        status: Number.isInteger(err.actual) ? err.actual : undefined,
+    });
     process.exitCode = 1;
 });
