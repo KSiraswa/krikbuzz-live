@@ -3,6 +3,15 @@ const path = require("node:path");
 const { createServer } = require("./app");
 const server = createServer({
     prisma, secret: process.env.JWT_SECRET, proxyHops: process.env.TRUST_PROXY_HOPS,
+    redisUrl: process.env.REDIS_URL,
+    vapid: {
+        subject: process.env.VAPID_SUBJECT, publicKey: process.env.VAPID_PUBLIC_KEY,
+        privateKey: process.env.VAPID_PRIVATE_KEY,
+    },
+    gemini: {
+        apiKey: process.env.GEMINI_API_KEY,
+        model: process.env.GEMINI_MODEL,
+    },
     dist: process.env.NODE_ENV === "production" ? path.resolve(__dirname, "../frontend/dist") : null,
 });
 const port = Number(process.env.PORT || 5000);

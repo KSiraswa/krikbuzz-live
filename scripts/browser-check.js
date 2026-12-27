@@ -109,6 +109,27 @@ async function run() {
         step = "checking WebSocket notifications";
         assert.ok(notices >= 2);
 
+        step = "testing voice transcript and microphone denial with a browser test double";
+        await page.addInitScript(() => {
+            window.SpeechRecognition = class {
+                start() {
+                    queueMicrotask(() => {
+                        if (window.denyVoice) this.onerror({ error: "not-allowed" });
+                        else this.onresult({ results: [[{ transcript: "What is the score?" }]] });
+                        this.onend();
+                    });
+                }
+                abort() { this.onend(); }
+            };
+        });
+        await page.reload();
+        await page.getByLabel("Ask by voice").click();
+        await page.locator(".assistant-answer strong", { hasText: "What is the score?" }).waitFor();
+        await page.locator(".assistant-answer p", { hasText: /0\/0/ }).waitFor();
+        await page.evaluate(() => { window.denyVoice = true; });
+        await page.getByLabel("Ask by voice").click();
+        await page.getByText(/Voice input unavailable/).waitFor();
+
         step = "mobile layout, logout and login";
         await page.setViewportSize({ width: 320, height: 720 });
         await page.evaluate(() => document.fonts.ready);
@@ -129,11 +150,36 @@ async function run() {
         await page.getByLabel("Send message").click();
         await page.getByRole("log").getByText(text, { exact: true }).waitFor();
         assert.equal(await page.locator(".chat-log em").count(), 0);
+        await page.locator(".prediction-options button").first().click();
+        await page.locator(".prediction-status").first().waitFor();
         await page.locator(".quiz-options button").first().click();
-        await page.locator(".quiz-panel [role=status]").waitFor();
+        await page.locator(".quiz-panel > [role=status]").waitFor();
         await page.reload();
         await page.getByRole("log").getByText(text, { exact: true }).waitFor();
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        step = "checking an offline scorecard and the public shell cache";
+        await page.getByRole("link", { name: "Scorecard" }).click();
+        await page.locator(".report-banner").waitFor();
+        await page.waitForFunction(() => navigator.serviceWorker.controller &&
+            sessionStorage.getItem("krikbuzz.scorecard")?.includes('"matchId":"demo"'));
+        assert.equal(await page.evaluate(async () => {
+            for (const key of await caches.keys()) {
+                const cache = await caches.open(key);
+                if ((await cache.keys()).some(r => new URL(r.url).pathname.startsWith("/api/"))) return true;
+            }
+            return false;
+        }), false);
+        await page.context().setOffline(true);
+        await page.reload();
+        await page.getByRole("heading", { name: "Offline scorecard" }).waitFor();
+        await page.locator(".report-banner").waitFor();
+        await page.context().setOffline(false);
+        await page.getByRole("button", { name: "Retry connection" }).click();
+        await page.locator(".score-nav .online").waitFor();
+        await page.getByRole("link", { name: "Account" }).click();
+        await page.getByRole("button", { name: "Log out" }).click();
+        await page.waitForURL(api.url + "/login");
+        assert.equal(await page.evaluate(() => sessionStorage.getItem("krikbuzz.scorecard")), null);
         step = "checking browser errors";
         if (errors.length) console.error("Browser issues", [...new Set(errors)]);
         assert.deepEqual(errors, []);

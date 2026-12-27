@@ -1,6 +1,7 @@
 const { RequestError, requireValue, id } = require("./cricket-validation");
 const { attachSetup, presentMatch, teams } = require("./match-setup");
 const { startScore, advanceScore } = require("./scoring");
+const { settlePredictions } = require("./quiz");
 
 const fields = {
     START: ["setupVersion"],
@@ -74,7 +75,11 @@ function addScoreRoutes(router, prisma, admin) {
             const saved = await prisma.$transaction(tx => record(tx, matchId, req.body), {
                 isolationLevel: "Serializable", timeout: 20000,
             });
-            req.app.locals.live?.publish(matchId, saved.version);
+            const row = saved.state.innings.at(-1);
+            const wicket = type === "BALL" && row.recent.at(-1)?.wicket
+                ? { runs: row.runs, wickets: row.wickets } : null;
+            await settlePredictions(prisma, null, matchId).catch(() => {});
+            req.app.locals.live?.publish(matchId, saved.version, wicket);
             res.status(201).json(saved);
         } catch (error) {
             if (["P2002", "P2034"].includes(error.code)) {

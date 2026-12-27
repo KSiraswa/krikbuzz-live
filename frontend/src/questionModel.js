@@ -1,32 +1,122 @@
 // Labelled examples for a small, local nearest-neighbour intent classifier.
 // The model selects a topic only. All figures come from the match report.
 const examples = {
-  recap: ['give me a recap', 'summarise the match', 'summary', 'summarize this game', 'what happened', 'catch me up', 'highlights', 'match update', 'story so far'],
-  score: ['score', 'current score', 'score so far', 'how many runs', 'total runs scored', 'scoreboard', 'runs and wickets', 'overs played', 'how are they doing'],
-  rate: ['run rate', 'current run rate', 'how fast are they scoring', 'runs per over', 'scoring rate', 'crr'],
-  target: ['what is the target', 'how many more runs are needed', 'runs to win', 'what do they need to win', 'chase', 'required run rate', 'runs needed', 'balls left', 'overs remaining', 'how many balls are left', 'rrr', 'how many runs do we need', 'how much do they need', 'how many more balls remain', 'needed off remaining balls'],
-  batting: ['who is the top scorer', 'top batter', 'best batsman', 'who has scored the most runs', 'highest individual score', 'highest score', 'leading run scorer', 'batting leaders', 'who made the most runs', 'most runs', 'leading with the bat', 'which batsman scored the highest runs'],
-  bowling: ['best bowler', 'bowling leaders', 'who took the most wickets', 'top wicket taker', 'leading bowler', 'most wickets', 'bowling figures'],
-  crease: ['who is batting', 'batters at the crease', 'who is on strike', 'striker', 'who is bowling now', 'current batters', 'current bowler'],
-  boundaries: ['how many boundaries', 'boundary count', 'fours', 'sixes', '4s and 6s', 'how many sixes were hit', 'number of fours', 'runs from boundaries'],
-  bigHits: ['who hit the most sixes', 'most fours', 'most boundaries', 'most 6s', 'most 4s'],
-  stand: ['partnership', 'current partnership', 'how many runs together', 'runs scored together', 'how many runs did they score together', 'partnership runs', 'current stand'],
-  extras: ['extras', 'wide balls', 'wides', 'how many no balls', 'byes', 'leg byes', 'extra runs conceded'],
-  wickets: ['last wicket', 'who took the last wicket', 'who got out', 'latest dismissal', 'wickets lost', 'how many wickets fell', 'fall of wickets', 'who was dismissed last', 'wickets', 'wickets fallen', 'wickets left'],
-  biggest: ['most expensive over', 'highest scoring over', 'which over had the most runs', 'biggest over', 'best over for batting', 'most runs in one over'],
-  recent: ['what happened in the last over', 'last over', 'this over', 'recent over', 'current over', 'latest over'],
-  delivery: ['last ball', 'what happened on the last delivery', 'latest delivery', 'most recent ball'],
-  result: ['who won', 'winner', 'what was the result', 'winning margin', 'final result', 'who won the match', 'is the game over'],
+  recap: [
+    'give me a recap', 'summarise the match', 'summary', 'summarize this game', 'what happened',
+    'catch me up', 'match update', 'story so far', 'innings summary',
+    'match summary', 'innings recap', 'overview of the innings', 'summarize the innings',
+  ],
+  highlights: [
+    'highlights', 'show highlights', 'top three highlights', 'top 3 highlights',
+    'key highlights', 'match highlights', 'innings highlights', 'best moments', 'key moments',
+  ],
+  score: [
+    'score', 'current score', 'score so far', 'how many runs', 'total runs scored',
+    'scoreboard', 'runs and wickets', 'overs played', 'how are they doing',
+    'team score', 'innings score', 'what is the score', 'total score', 'scorecard',
+    'how many runs did they score', 'runs did they score',
+  ],
+  rate: [
+    'run rate', 'current run rate', 'how fast are they scoring', 'runs per over',
+    'scoring rate', 'crr', 'how fast are they batting', 'current scoring rate',
+  ],
+  target: [
+    'what is the target', 'how many more runs are needed', 'runs to win', 'what do they need to win',
+    'chase', 'required run rate', 'runs needed', 'balls left', 'overs remaining',
+    'how many balls are left', 'rrr', 'how many runs do we need', 'how much do they need',
+    'how many more balls remain', 'needed off remaining balls', 'how is the chase going',
+    'runs remaining', 'overs left', 'balls remaining',
+  ],
+  batting: [
+    'who is the top scorer', 'top batter', 'best batsman', 'who has scored the most runs',
+    'highest individual score', 'highest score', 'leading run scorer', 'batting leaders',
+    'who made the most runs', 'most runs', 'leading with the bat', 'which batsman scored the highest runs',
+    'highest scorer', 'who batted best', 'best batting',
+  ],
+  bowling: [
+    'best bowler', 'bowling leaders', 'who took the most wickets', 'top wicket taker',
+    'leading bowler', 'most wickets', 'bowling figures', 'who bowled best',
+    'best bowling', 'highest wicket taker', 'leading wicket taker', 'most wickets taken',
+  ],
+  crease: [
+    'who is batting', 'batters at the crease', 'who is on strike', 'striker',
+    'who is bowling now', 'current batters', 'current bowler', 'non striker',
+    'who is at the crease', 'who is facing',
+  ],
+  boundaries: [
+    'how many boundaries', 'boundary count', 'fours', 'sixes', '4s and 6s',
+    'how many sixes were hit', 'number of fours', 'runs from boundaries',
+    'how many fours', 'how many sixes', 'total boundaries', 'fours and sixes',
+  ],
+  bigHits: [
+    'who hit the most sixes', 'most fours', 'most boundaries', 'most 6s', 'most 4s',
+    'who hit the most fours', 'who hit the most boundaries',
+  ],
+  stand: [
+    'partnership', 'current partnership', 'how many runs together', 'runs scored together',
+    'how many runs did they score together', 'partnership runs', 'current stand',
+    'batting partnership',
+  ],
+  extras: [
+    'extras', 'wide balls', 'wides', 'how many no balls', 'byes', 'leg byes',
+    'extra runs conceded', 'how many extras', 'how many wides', 'wides and no balls',
+  ],
+  wickets: [
+    'last wicket', 'who took the last wicket', 'who got out', 'latest dismissal',
+    'wickets lost', 'how many wickets fell', 'fall of wickets', 'who was dismissed last',
+    'wickets', 'wickets fallen', 'wickets left', 'wickets remaining', 'wickets in hand',
+    'who got dismissed', 'last dismissal', 'who fell last',
+  ],
+  biggest: [
+    'most expensive over', 'highest scoring over', 'which over had the most runs',
+    'biggest over', 'best over for batting', 'most runs in one over', 'highest over',
+  ],
+  recent: [
+    'what happened in the last over', 'last over', 'this over', 'recent over',
+    'current over', 'latest over', 'previous over', 'runs in the last over',
+  ],
+  delivery: [
+    'last ball', 'what happened on the last delivery', 'latest delivery',
+    'most recent ball', 'previous ball', 'last delivery',
+  ],
+  result: [
+    'who won', 'winner', 'what was the result', 'winning margin', 'final result',
+    'who won the match', 'is the game over', 'match result', 'final outcome',
+  ],
 }
 
-const stop = new Set('a an and are at by can did do does for from give has have how i in is me of on our please show tell that the they this to was were what which who with you many'.split(' '))
+// Conversational and voice-filler words that carry no domain mismatch risk.
+// Keep time/entity/unsupported words (e.g. yesterday, tomorrow, will, first, coach) out of this set.
+const stop = new Set((
+  'a about all an and any are around as at be been being both but by can could cricbuzz did do does doing ' +
+  'for from get give going has have having he hello hey hi how i in into is it its just know krikbuzz let ' +
+  'me my now of ok okay on or our please really right show so some still tell than that the ' +
+  'their them there these they this those to today uh um up us very was we well were what when where ' +
+  'which who whom whose with you your many much currently taken team teams side sides innings inning'
+).split(' '))
+
+const synonyms = new Map([
+  ['batsman', 'batter'],
+  ['batsmen', 'batters'],
+  ['summarise', 'summary'],
+  ['summarize', 'summary'],
+  ['summarised', 'summary'],
+  ['summarized', 'summary'],
+])
 
 export function normalize(text) {
-  return text.normalize('NFKC').toLowerCase().replace(/['’]s\b/g, '').replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ').trim()
+  return text.normalize('NFKC').toLowerCase()
+    .replace(/\b(what|who|how|it|that|there|where)['’]s\b/g, '$1 is')
+    .replace(/\b(they|we|you)['’]re\b/g, '$1 are')
+    .replace(/['’]s\b/g, '')
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ')
+    .trim()
 }
 
 function features(text) {
-  const words = normalize(text).split(' ').filter(word => word && !stop.has(word))
+  const words = normalize(text).split(' ')
+    .map(word => synonyms.get(word) || word)
+    .filter(word => word && !stop.has(word))
   return [...words, ...words.slice(1).map((word, i) => words[i] + ' ' + word)]
 }
 
@@ -47,7 +137,7 @@ function train(labels) {
       weights.set(term, (weights.get(term) ?? 0) + idf)
     }
     const norm = Math.hypot(...weights.values())
-    for (const [term, value] of weights) weights.set(term, value / norm)
+    if (norm) for (const [term, value] of weights) weights.set(term, value / norm)
     return weights
   }
 
@@ -55,7 +145,8 @@ function train(labels) {
   return text => {
     const terms = features(text)
     const words = terms.filter(term => !term.includes(' '))
-    if (!words.length || words.filter(word => frequency.has(word)).length < words.length * 0.6) return null
+    // Reject questions with unrecognized content words so unsupported entities or topics fail cleanly.
+    if (!words.length || words.some(word => !frequency.has(word))) return null
     const query = vector(terms)
     const scores = new Map()
     for (const { topic, weights } of model) {
@@ -65,7 +156,7 @@ function train(labels) {
     }
     const [[topic, best], [, next]] = [...scores].sort((a, b) => b[1] - a[1])
     // Decline weak or ambiguous matches instead of picking the first topic.
-    return best >= 0.52 && best - next >= 0.06 ? topic : null
+    return best >= 0.45 && best - next >= 0.05 ? topic : null
   }
 }
 

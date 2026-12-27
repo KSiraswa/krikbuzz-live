@@ -21,6 +21,7 @@ model User {
   sessions     AuthSession[]
   chatMessages ChatMessage[]
   quizEntries  QuizEntry[]
+  predictions  Prediction[]
 }
 
 model DemoStream {
@@ -51,6 +52,22 @@ model QuizEntry {
   correct Boolean
 
   @@id([matchId, userId, round])
+}
+
+model Prediction {
+  id        Int       @id @default(autoincrement())
+  matchId   String
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onUpdate: Restrict)
+  target    String
+  pick      String
+  points    Int?
+  correct   Boolean?
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  settledAt DateTime? @db.Timestamptz(3)
+
+  @@unique([matchId, userId, target])
+  @@index([matchId, target])
 }
 
 model AuthSession {

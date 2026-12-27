@@ -101,6 +101,7 @@ function createAuth({ prisma, secret }) {
             .status(401).json({ error: "Please log in again." });
         req.user = session.user;
         req.sessionId = session.sessionId;
+        req.sessionExpiresAt = session.expiresAt;
         next();
     }
 

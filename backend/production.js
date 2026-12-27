@@ -12,7 +12,7 @@ function configureProduction(app, proxyHops = "0") {
             "X-Content-Type-Options": "nosniff",
             "X-Frame-Options": "DENY",
             "Referrer-Policy": "no-referrer",
-            "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+            "Permissions-Policy": "camera=(), microphone=(self), geolocation=()",
         });
         next();
     });
@@ -44,7 +44,7 @@ function readiness(prisma) {
             pending = (async () => {
                 try {
                     await prisma.$queryRaw`SELECT 1 FROM "User", "AuthSession", "Match", "ScoreEvent",
-                        "DemoStream", "ChatMessage", "QuizEntry" LIMIT 0`;
+                        "DemoStream", "ChatMessage", "QuizEntry", "Prediction" LIMIT 0`;
                     return true;
                 } catch {
                     return false;

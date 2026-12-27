@@ -4,6 +4,8 @@ import { ArrowRight, Eye, EyeOff, LockKeyhole, LogOut, Mail, UserRound } from 'l
 import Starter from './App.jsx'
 import Cricket from './Cricket.jsx'
 import { authRequest, getToken, saveToken } from './auth'
+import { offlineCard } from './offline'
+import MatchReport from './MatchReport'
 import '@fontsource-variable/manrope'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import './auth.css'
@@ -129,6 +131,7 @@ function AuthForm({ signup = false }) {
 function ProtectedPage({ admin = false, section }) {
   const [user, setUser] = useState(null)
   const [error, setError] = useState('')
+  const [networkError, setNetworkError] = useState(false)
   const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
   const token = getToken()
@@ -140,6 +143,7 @@ function ProtectedPage({ admin = false, section }) {
     let expiry
     authRequest(admin ? 'admin' : 'me', { token, signal }).then(({ user }) => {
       if (controller.signal.aborted) return
+      setNetworkError(false)
       setUser(user)
       // Only use the expiry for UI timing. The server verifies the signature and role.
       const payload = token.split('.')[1].replaceAll('-', '+').replaceAll('_', '/')
@@ -156,6 +160,7 @@ function ProtectedPage({ admin = false, section }) {
       } else if (err.status === 403) {
         navigate('/account', { replace: true })
       } else {
+        setNetworkError(!err.status)
         setError('Unable to load your account. Please try again.')
       }
     })
@@ -166,6 +171,17 @@ function ProtectedPage({ admin = false, section }) {
   }, [admin, navigate, token])
 
   if (!token) return <Navigate to="/login" replace />
+
+  const card = error && (networkError || !navigator.onLine) && offlineCard(token, location.pathname)
+  if (card) return <main className="cricket">
+    <div className="scoreboard">
+      <h1>Offline scorecard</h1>
+      <p role="status">Last saved {new Date(card.saved).toLocaleString()}. Live updates are paused.</p>
+      <button className="green-btn" onClick={() => location.reload()}>Retry connection</button>
+      <button className="green-btn" onClick={logout} disabled={busy}>Log out</button>
+      <MatchReport state={card.state} view="scorecard" />
+    </div>
+  </main>
 
   async function logout() {
     setBusy(true)

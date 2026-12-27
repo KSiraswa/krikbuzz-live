@@ -1,3 +1,5 @@
+import { forgetCard } from './offline'
+
 const sessionKey = 'krikbuzz.session'
 
 export function getToken() {
@@ -5,6 +7,7 @@ export function getToken() {
 }
 
 export function saveToken(token) {
+  forgetCard()
   if (token) sessionStorage.setItem(sessionKey, token)
   else sessionStorage.removeItem(sessionKey)
 }

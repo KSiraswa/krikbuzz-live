@@ -9,8 +9,16 @@ scoring engine supports T10, T20, ODI and Test matches.
 
 Try the [looping demo](http://127.0.0.1:5000/matches/demo/live) after signing in.
 The demo replays a recorded T10 game every two seconds, one delivery at a time.
-The Overview page includes match chat and a scoring quiz. See the
-[audit report](AUDIT_REPORT.md) for test evidence and known limitations.
+The Overview page includes match chat, free live predictions and a scoring quiz.
+
+## Project documentation
+
+- [Architecture guide](ARCHITECTURE.md) — system layers, Mermaid diagram, Neon schema and AI pipeline.
+- [API documentation](API_DOCUMENTATION.md) — REST endpoints, WebSocket protocol and error codes.
+- [Deployment guide](DEPLOYMENT.md) — Railway/Render setup, environment variables and Neon migration steps.
+- [AI walkthrough](AI_WALKTHROUGH.md) — 15–20 minute competition demo script, AI explanations and 30 judge Q&As.
+- [Audit report](AUDIT_REPORT.md) — test results, load performance, compliance matrix and pre-deployment checks.
+- [Final submission](FINAL_SUBMISSION.md) — competition submission checklist and verified status.
 
 ## Production release
 
@@ -58,19 +66,42 @@ zero. See [Express proxy configuration](https://expressjs.com/en/guide/behind-pr
   secret and the appropriate proxy setting as service variables.
 
 Both configurations use `npm run release` and `node backend/production-server.js`.
-Before routing traffic, check migration status, confirm `/api/ready` returns
-200 and verify a signed-in match page reports **Connected**. To roll back
+Before routing traffic, check migration status (`npm run db:status --prefix backend`),
+apply pending migrations (`npm run db:deploy --prefix backend`), confirm `/api/ready`
+returns 200 and verify a signed-in match page reports **Connected**. To roll back
 this release, redeploy the last working application revision and leave the
-new tables intact. The additive `20261227090000_match_room` migration creates
-the demo, chat and quiz tables. Review and apply pending migrations before
-starting the updated server.
+new tables intact. The additive `20261227090000_match_room` and
+`20261227120000_fan_predictions` migrations create the demo, chat, quiz and
+live prediction tables. Review and apply pending migrations before starting
+the updated server.
+
+### Optional environment variables
+
+The core application runs on a single instance with only `DATABASE_URL` and
+`JWT_SECRET` (plus `TRUST_PROXY_HOPS=1` behind Render or Railway proxies):
+
+- **Wicket push notifications (`VAPID_*`):** Generate keys with
+  `npx web-push generate-vapid-keys --prefix backend` and set `VAPID_SUBJECT`
+  (e.g. `mailto:admin@example.com`), `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`.
+  When unset, the wicket alert opt-in button stays hidden without affecting scoring.
+- **Multi-instance WebSocket relay (`REDIS_URL`):** Set `REDIS_URL` when running
+  more than one backend instance so live scores, chat, demo advances and
+  session revocations fan out across instances. Single-instance deployments do
+  not require Redis.
+- **Optional Gemini Q&A fallback (`GEMINI_API_KEY`, `GEMINI_MODEL`):** By
+  default, Ask Krikbuzz runs completely locally without an external AI key.
+  If `GEMINI_API_KEY` is configured, unclassified match questions are sent
+  with a 3.5-second timeout and compact grounded match statistics, falling back
+  automatically to the local classifier if unavailable or out of scope.
 
 ## Ask Krikbuzz
 
 Sign in and open **Ask AI** on a live or finished fixture. Pick an innings
 to see a recap and a chart of its latest ten overs. Select a bar to review
-the deliveries, including wides and no-balls. Try these questions or type
-a player's full name as recorded in the playing XI.
+the deliveries, including wides and no-balls. Try these questions, click the
+microphone icon to ask by voice (in supported Chromium browsers), or type
+a player's full name as recorded in the playing XI (for example runs, strike
+rate, boundaries, wickets or economy).
 
 - Who scored the most runs?
 - Who took the last wicket?
@@ -82,19 +113,19 @@ Answers follow the selected innings. **Match summary** and **Who won?**
 cover the whole match. Live revisions, including scoring corrections,
 refresh the answer. Switching innings clears the question.
 
-The interactive assistant runs in the browser. A nearest-neighbour classifier uses
-TF-IDF weights for words and word pairs to match English questions against
-labelled examples in `frontend/src/questionModel.js`. The topic selects
-a calculation in `frontend/src/matchInsights.js`. The app reads the same
-authenticated report as the scorecard. It keeps questions in page memory
-and requires no external AI service or API key. API callers can also
-submit questions directly to the server using the authenticated `/ask`
-endpoint. The UI highlights up to three distinct recorded deliveries per
-innings. The [API guide](backend/README.md) explains the local models.
+The interactive assistant runs locally in the browser by default. A nearest-neighbour
+classifier uses TF-IDF weights for words and word pairs to match English questions
+against labelled examples in `frontend/src/questionModel.js`. The topic selects
+a deterministic calculation in `frontend/src/matchInsights.js`. The app reads the
+same authenticated report as the scorecard and keeps questions in page memory
+(unless the user invokes browser speech recognition or an optional server-side
+`GEMINI_API_KEY` fallback via `/ask`). The UI highlights up to three distinct
+recorded deliveries per innings ranked by local k-NN importance with grounded
+reason badges. The [API guide](backend/README.md) explains the local models.
 
-The classifier covers a limited set of cricket topics. It can misinterpret
-unusual wording, and weak or ambiguous matches prompt a retry. Check the
-scorecard or commentary for the underlying figures. The top bowler is
+The classifier covers a bounded set of cricket topics and player statistics.
+Unsupported topics, external players or out-of-scope time/venue questions are
+declined rather than answered with unrelated statistics. The top bowler is
 ranked by wickets credited, excluding run outs. Tied players share the
 lead. The biggest over includes extras and selects the earliest tie.
 

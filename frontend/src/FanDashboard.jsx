@@ -6,8 +6,8 @@ import useMatchFeed from './useMatchFeed'
 
 const statusNames = { LIVE: 'Live', BREAK: 'Innings break', SCHEDULED: 'Scheduled', FINISHED: 'Result', CANCELLED: 'Cancelled' }
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-const isLive = match => ['LIVE', 'BREAK'].includes(match.status)
-const isPast = match => ['FINISHED', 'CANCELLED'].includes(match.status)
+const isLive = match => match.demo || ['LIVE', 'BREAK'].includes(match.status)
+const isPast = match => !match.demo && ['FINISHED', 'CANCELLED'].includes(match.status)
 const overs = balls => Math.floor(balls / 6) + '.' + balls % 6
 const newest = (a, b) => Date.parse(b.updatedAt || b.startsAt) - Date.parse(a.updatedAt || a.startsAt)
 
@@ -38,7 +38,7 @@ function MatchCard({ match, featured = false }) {
       : match.status === 'LIVE' ? team + ' batting'
         : match.status === 'BREAK' ? team + ' innings complete' : date.format(new Date(match.startsAt)))}</p>
     {match.status !== 'CANCELLED' && <div className="fan-links">
-      <Link to={path + '/live'}>{match.status === 'SCHEDULED' ? 'Follow match' : match.result ? 'Result' : 'Live score'} <ArrowRight /></Link>
+      <Link to={path + '/live'}>{match.demo ? 'Watch demo' : match.status === 'SCHEDULED' ? 'Follow match' : match.result ? 'Result' : 'Live score'} <ArrowRight /></Link>
       {current && <>
         <Link to={path + '/scorecard'}>Scorecard</Link>
         <Link to={path + '/commentary'}>Commentary</Link>

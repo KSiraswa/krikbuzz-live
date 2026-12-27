@@ -17,9 +17,15 @@
   "license": "ISC",
   "type": "commonjs",
   "overrides": {
-    "@prisma/config": { "effect": "3.22.6" },
-    "prisma": { "mysql2": "3.27.0" },
-    "nodemon": { "minimatch": "11.0.27" }
+    "@prisma/config": {
+      "effect": "3.22.6"
+    },
+    "prisma": {
+      "mysql2": "3.27.0"
+    },
+    "nodemon": {
+      "minimatch": "11.0.27"
+    }
   },
   "dependencies": {
     "@neondatabase/serverless": "1.2.2",
@@ -30,8 +36,10 @@
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
+    "ioredis": "5.11.1",
     "jsonwebtoken": "^9.0.3",
     "validator": "^13.15.35",
+    "web-push": "3.6.7",
     "ws": "^8.23.4"
   },
   "devDependencies": {

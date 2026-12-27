@@ -1,6 +1,7 @@
 const { WebSocket, WebSocketServer } = require("ws");
 const isUUID = require("validator/lib/isUUID");
 const { cursor } = require("./room");
+const { createRelay } = require("./relay");
 
 function send(socket, data) {
     if (socket.readyState !== WebSocket.OPEN) return;
@@ -8,7 +9,7 @@ function send(socket, data) {
     socket.send(JSON.stringify(data));
 }
 
-function attachLive(server, verifySession, sameOrigin, room) {
+function attachLive(server, verifySession, sameOrigin, room, config, alerts) {
     const sockets = new WebSocketServer({ server, maxPayload: 4096 });
     // One drain per subscriber. Re-read after a concurrent commit rather than
     // interleaving a new live ball with an earlier page of replay.
@@ -76,8 +77,14 @@ function attachLive(server, verifySession, sameOrigin, room) {
         else socket.once("message", subscribe);
     });
 
+    let previous = 0;
     function tick() {
         const version = room.demo.version();
+        if (version > previous && alerts.watching("demo")) {
+            const ball = room.demo.ball(version);
+            if (ball.wicket) alerts.notify("demo", version, ball);
+        }
+        previous = version;
         for (const socket of sockets.clients) {
             if (socket.matchId !== "demo" || socket.since >= version) continue;
             if (socket.stream) drain(socket);
@@ -102,33 +109,50 @@ function attachLive(server, verifySession, sameOrigin, room) {
     function stop() {
         clearInterval(heartbeat);
         clearInterval(playback);
+        relay?.close();
+        alerts.close();
     }
     server.on("close", stop);
 
-    return {
-        tick,
-        close() {
-            stop();
-            sockets.close();
-            for (const socket of sockets.clients) socket.close(1001);
-        },
-        publish(matchId, version) {
+    function receive({ type, matchId, version, message, sessionId, advances, wicket }) {
+        if (type === "publish") {
             room.invalidate(matchId);
+            if (wicket) alerts.notify(matchId, version, wicket);
             for (const socket of sockets.clients) {
                 if (socket.matchId !== matchId && socket.matchId !== "all") continue;
                 send(socket, { type: "SCORE", matchId, version });
                 if (socket.stream) drain(socket);
             }
-        },
-        chat(matchId, message) {
+        } else if (type === "chat") {
             for (const socket of sockets.clients) {
                 if (socket.matchId === matchId) send(socket, { type: "chat", matchId, message });
             }
-        },
-        revoke(sessionId) {
+        } else if (type === "revoke") {
+            alerts.remove(sessionId);
             for (const socket of sockets.clients) {
                 if (socket.sessionId === sessionId) socket.close(1008);
             }
+        } else if (type === "advance") {
+            room.demo.sync(advances);
+            tick();
+        }
+    }
+    const relay = createRelay(config, receive, () => {
+        for (const socket of sockets.clients) socket.close(1012);
+    });
+    function emit(event) {
+        receive(event);
+        relay?.publish(event);
+    }
+    return {
+        publish: (matchId, version, wicket) => emit({ type: "publish", matchId, version, wicket }),
+        chat: (matchId, message) => emit({ type: "chat", matchId, message }),
+        revoke: sessionId => emit({ type: "revoke", sessionId }),
+        advance: () => emit({ type: "advance", advances: room.demo.advances() }),
+        close() {
+            stop();
+            sockets.close();
+            for (const socket of sockets.clients) socket.close(1001);
         },
     };
 }

@@ -70,6 +70,41 @@ test("authenticated demo contract, stored commentary, questions and admin action
     const answer = await call(path + "/ask", fan, { question: "What is the score?" });
     assert.match(answer.answer, /Kochi Waves [0-9]+\/[0-9]+/);
     assert.match((await call(path + "/ask", fan, { question: "Weather in Spain?" })).answer, /Try a suggestion/);
+    assert.match((await call(path + "/ask", fan, { question: "How many sixes did Sachin hit?" })).answer, /Try a suggestion/);
+});
+
+test("a failing commentary model cannot break cold score reads or delivery history", async t => {
+    const language = require("../language");
+    const model = t.mock.method(language, "commentary", () => { throw new Error("offline"); });
+    const demo = createDemo(app.prisma);
+    await demo.ready();
+    await demo.match();
+    await demo.score();
+    assert.equal(model.mock.callCount(), 0);
+    assert.match(demo.ball(1).commentary, / to .*1 run\./);
+    assert.ok(model.mock.callCount() > 0);
+    assert.ok((await demo.score(true)).state.innings.at(-1).deliveries.length);
+});
+
+test("positive second-person chat is allowed and directed abuse is rejected", () => {
+    const { abusive } = require("../language");
+    for (const text of ["You are a wonderful player", "I love you team", "You are a fantastic batter",
+        "You are a legend", "You are amazing", "You are the best", "Well bowled!"]) assert.equal(abusive(text), false, text);
+    for (const text of ["You are an idiot", "Nobody likes you", "You are a disgrace",
+        "You are a terrible person", "kill yourself", "You are useless", "You're trash", "b!tch"]) assert.equal(abusive(text), true, text);
+});
+
+test("demo fixture keeps LIVE status on match feeds across cycle boundaries", async () => {
+    const frames = compile(makeActions());
+    const stream = await app.prisma.demoStream.findUniqueOrThrow({ where: { id: "demo" } });
+    const endTime = stream.startedAt.getTime() + 2000 * (frames.length - 1 - stream.advances);
+    const demo = createDemo(app.prisma, () => endTime);
+    await demo.ready();
+    assert.equal((await demo.score()).state.status, "FINISHED");
+    assert.equal((await demo.match()).score.status, "LIVE");
+    assert.equal((await demo.match()).setup.stage, "LIVE");
+    assert.equal((await demo.card()).status, "LIVE");
+    assert.match((await demo.card()).result, /Jaipur Suns won/);
 });
 
 test("recording handles extras, changes innings, loops and reconstructs on a new service", async () => {
@@ -165,6 +200,8 @@ test("scoring quiz checks membership, round, one answer and computed leaderboard
     const { quiz } = await call(board, fan);
     const body = { round: quiz.round, answer: 3 };
     await call(submit, null, body, 401);
+    await call(submit, admin, body, 403);
+    assert.equal((await call(board, admin)).quiz.canEnter, false);
     await call(submit, fan, { ...body, points: 100 }, 400);
     await call(submit, fan, { ...body, round: 10000 }, 409);
     await call(submit, fan, { ...body, answer: -1 }, 400);
@@ -173,4 +210,82 @@ test("scoring quiz checks membership, round, one answer and computed leaderboard
     const data = await call(board, fan);
     assert.equal(data.quiz.entry.correct, true);
     assert.deepEqual(data.leaderboard, [{ name: "Test fan", points: 1 }]);
+});
+
+test("live fan predictions lock before outcome, auto-settle on match events, and update leaderboard", async () => {
+    const squad = async (code, city) => app.prisma.team.create({
+        data: {
+            city, name: city + " XI", code,
+            players: { create: Array.from({ length: 11 }, (_, i) => ({
+                name: code + " P" + (i + 1), jerseyNumber: i + 1, role: "BATTER",
+            })) },
+        },
+        include: { players: { orderBy: { jerseyNumber: "asc" } } },
+    });
+    const home = await squad("H1", "Home");
+    const away = await squad("A1", "Away");
+    const match = await app.prisma.match.create({
+        data: { homeTeamId: home.id, awayTeamId: away.id, venue: "Park", startsAt: new Date("2099-09-01T12:00:00Z"), format: "T20" },
+    });
+    const base = "/api/matches/" + match.id;
+    await app.prisma.matchSetup.create({
+        data: {
+            matchId: match.id, version: 1, tossWinnerId: home.id, decision: "BAT",
+            members: { createMany: { data: [
+                ...home.players.map(p => ({ playerId: p.id, teamId: home.id })),
+                ...away.players.map(p => ({ playerId: p.id, teamId: away.id })),
+            ] } },
+            innings: { create: {
+                number: 1, battingTeamId: home.id, bowlingTeamId: away.id, overLimit: 20,
+                strikerId: home.players[0].id, nonStrikerId: home.players[1].id, bowlerId: away.players[0].id,
+            } },
+        },
+    });
+
+    const board0 = await call(base + "/leaderboard", fan);
+    assert.deepEqual(board0.challenge.open.map(o => o.target), ["MATCH_WINNER", "OVER:1:1"]);
+    await call(base + "/predictions", admin, { target: "OVER:1:1", pick: "6-10" }, 403);
+    await call(base + "/predictions", fan, { target: "OVER:1:1", pick: "6-10", points: 99 }, 400);
+    await call(base + "/predictions", fan, { target: "OVER:1:1", pick: "INVALID" }, 400);
+    await call(base + "/predictions", fan, { target: "OVER:1:1", pick: "6-10" }, 201);
+    await call(base + "/predictions", fan, { target: "OVER:1:1", pick: "0-5" }, 409);
+    await call(base + "/predictions", fan, { target: "MATCH_WINNER", pick: "AWAY" }, 201);
+
+    let score = await call(base + "/score", admin, { version: 0, type: "START", setupVersion: 1 }, 201);
+    score = await call(base + "/score", admin, { version: score.version, type: "BALL", runs: 4 }, 201);
+    // Over 1 has started, so OVER:1:1 must now be locked and OVER:1:2 open.
+    const boardMid = await call(base + "/leaderboard", fan);
+    assert.deepEqual(boardMid.challenge.open.map(o => o.target), ["MATCH_WINNER", "OVER:1:2"]);
+    await call(base + "/predictions", fan, { target: "OVER:1:1", pick: "0-5" }, 409);
+
+    for (let i = 0; i < 4; i++) score = await call(base + "/score", admin, { version: score.version, type: "BALL", runs: 1 }, 201);
+    score = await call(base + "/score", admin, { version: score.version, type: "BALL", runs: 0 }, 201); // Total over 1 = 8 (6-10)
+    const boardOver = await call(base + "/leaderboard", fan);
+    assert.equal(boardOver.challenge.entries.find(e => e.target === "OVER:1:1").correct, true);
+    assert.deepEqual(boardOver.leaderboard, [{ name: "Test fan", points: 1 }]);
+
+    // Undo reverts ball 6, so OVER:1:1 returns to pending until over completes again.
+    score = await call(base + "/score", admin, { version: score.version, type: "UNDO" }, 201);
+    assert.equal((await call(base + "/leaderboard", fan)).challenge.entries.find(e => e.target === "OVER:1:1").settledAt, null);
+    score = await call(base + "/score", admin, { version: score.version, type: "BALL", runs: 0 }, 201);
+
+    // Finish innings 1 all out and chase in 2nd innings -> settles MATCH_WINNER (AWAY, +2 pts).
+    score = await call(base + "/score", admin, { version: score.version, type: "BOWLER", playerId: away.players[1].id }, 201);
+    for (let i = 0; i < 10; i++) {
+        score = await call(base + "/score", admin, { version: score.version, type: "BALL", runs: 0, wicket: "BOWLED" }, 201);
+        if (i < 9) score = await call(base + "/score", admin, { version: score.version, type: "BATTER", playerId: home.players[i + 2].id }, 201);
+        if (i === 5) score = await call(base + "/score", admin, { version: score.version, type: "BOWLER", playerId: away.players[2].id }, 201);
+    }
+    score = await call(base + "/score", admin, {
+        version: score.version, type: "NEXT_INNINGS",
+        strikerId: away.players[0].id, nonStrikerId: away.players[1].id, bowlerId: home.players[0].id,
+    }, 201);
+    // MATCH_WINNER must lock once 2nd innings begins.
+    assert.ok(!(await call(base + "/leaderboard", fan)).challenge.open.some(o => o.target === "MATCH_WINNER"));
+    score = await call(base + "/score", admin, { version: score.version, type: "BALL", runs: 6 }, 201);
+    score = await call(base + "/score", admin, { version: score.version, type: "BALL", runs: 4 }, 201);
+    assert.equal(score.state.status, "FINISHED");
+    const finalBoard = await call(base + "/leaderboard", fan);
+    assert.equal(finalBoard.challenge.entries.find(e => e.target === "MATCH_WINNER").correct, true);
+    assert.deepEqual(finalBoard.leaderboard, [{ name: "Test fan", points: 3 }]);
 });

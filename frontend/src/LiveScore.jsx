@@ -1,4 +1,6 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { rememberCard } from './offline'
+import WicketAlerts from './WicketAlerts'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { Activity, ArrowLeft, Radio, Undo2 } from 'lucide-react'
 import { saveToken } from './auth'
@@ -144,8 +146,15 @@ export default function LiveScore({ match, admin: isAdmin, request, view }) {
   const detailed = view !== 'live'
   const { score, connected, offline, busy, error, send, messages } = useScore(match.id, request, detailed)
   const state = score?.state
+  useEffect(() => {
+    if (state) rememberCard(match.id, state, detailed, score.version)
+  }, [detailed, match.id, score?.version, state])
   const startable = match.setup.stage === 'READY'
   const [home, away] = state?.teams ?? [match.homeTeam, match.awayTeam]
+  const row = state?.innings.at(-1)
+  const overIndex = row ? Math.floor(row.balls / 6) : 0
+  const overStarted = row ? row.recent.some(b => b.over === overIndex) : false
+  const challengeKey = state ? `${row.number}:${overIndex}:${Number(overStarted)}:${state.status}:${Math.floor(score.version / 15)}` : ''
   return <div className="scoreboard">
     <div className="score-nav">
       <Link to="/matches"><ArrowLeft /> Matches</Link>
@@ -174,6 +183,7 @@ export default function LiveScore({ match, admin: isAdmin, request, view }) {
       {error && <p role="alert">{error}</p>}
     </section>}
     {state && detailed && <MatchReport state={state} view={view} />}
+    {state && !detailed && <WicketAlerts request={request} matchId={match.id} />}
     {state && !detailed && !admin && <a className="room-jump" href="#fan-room">Fan chat &amp; scoring quiz ↓</a>}
     {state && !detailed && <div className={'score-grid' + (admin ? ' with-controls' : '')}>
       <Board state={state} />
@@ -189,6 +199,6 @@ export default function LiveScore({ match, admin: isAdmin, request, view }) {
       </aside>}
     </div>}
     {state && !detailed && <FanRoom request={request} matchId={match.id} messages={messages}
-      connected={connected} round={Math.floor(score.version / 15)} />}
+      connected={connected} round={challengeKey} />}
   </div>
 }

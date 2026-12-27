@@ -61,8 +61,14 @@ function compile(actions) {
         }
         state = advanceScore(state, action, frames.length);
         record("BALL", frames.length + 1);
-        const report = buildReport(structuredClone(state), events);
-        frames.push({ state, report });
+        // Score and list reads never run the commentary model. Build only
+        // the requested projection and pin it to this delivery's event count.
+        const snapshot = state;
+        const count = events.length;
+        let report;
+        frames.push({ state: snapshot, get report() {
+            return report ??= buildReport(structuredClone(snapshot), events.slice(0, count));
+        } });
     }
     if (state.status !== "FINISHED") throw new Error("Incomplete demo recording");
     return frames;
@@ -76,7 +82,7 @@ function createDemo(prisma, clock = Date.now) {
             create: { id: "demo", actions: makeActions(), startedAt: new Date(clock()) },
         });
         start = stream.startedAt.getTime();
-        advances = stream.advances;
+        advances = Math.max(advances ?? 0, stream.advances);
         frames = compile(stream.actions);
     }
     function ready() {
@@ -109,17 +115,16 @@ function createDemo(prisma, clock = Date.now) {
         return { version: seq, state };
     }
     async function match() {
-        const { version, state } = await score();
-        const status = state.status;
-        return { ...fixture, startsAt: new Date(start), score: { version, status },
-            setup: { ...fixture.setup, stage: status } };
+        const { version } = await score();
+        return { ...fixture, startsAt: new Date(start), score: { version, status: "LIVE" },
+            setup: { ...fixture.setup, stage: "LIVE" } };
     }
     async function card() {
         const { version, state } = await score();
         return {
             id: "demo", demo: true, format: fixture.format, venue: fixture.venue, startsAt: new Date(start),
             homeTeamId: home.id, awayTeamId: away.id, homeName: home.name, awayName: away.name,
-            homeCode: home.code, awayCode: away.code, version, result: state.result, status: state.status,
+            homeCode: home.code, awayCode: away.code, version, result: state.result, status: "LIVE",
             updatedAt: new Date(start + (version - advances - 1) * interval),
             innings: state.innings.map(i => ({ teamId: i.battingTeamId, runs: i.runs, wickets: i.wickets,
                 balls: i.balls, target: i.target })),
@@ -131,7 +136,27 @@ function createDemo(prisma, clock = Date.now) {
         advances = Math.max(advances, updated.advances);
         return ball(version());
     }
-    return { ready, version, ball, match, score, card, advance };
+    function sync(count) {
+        if (Number.isSafeInteger(count) && count >= 0) advances = Math.max(advances ?? 0, count);
+    }
+    async function cycleData() {
+        await ready();
+        const seq = version();
+        const cycle = Math.ceil(seq / frames.length);
+        const current = frame(seq);
+        return {
+            seq,
+            cycle,
+            length: frames.length,
+            currentState: current.state,
+            currentReport: current.report,
+            finalState: frames.at(-1).state,
+            finalReport: frames.at(-1).report,
+            home,
+            away,
+        };
+    }
+    return { ready, version, ball, match, score, card, advance, sync, advances: () => advances, cycleData };
 }
 
 module.exports = { createDemo, compile, makeActions };

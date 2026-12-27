@@ -82,3 +82,10 @@
   .score-grid { margin-top: 16px; }
   .cricket .run-pad .extra-btn { font-size: 13px; }
 }
+.wicket-alerts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0;
+}

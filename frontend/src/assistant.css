@@ -21,6 +21,8 @@
 .cricket .assistant-box input { min-width: 0; flex: 1; border: 0; outline: 0; padding: 6px; font-size: 16px; }
 .cricket .assistant-box form button { background: #006747; width: 40px; height: 40px; color: white; border-radius: 9px; }
 .cricket .assistant-box form button:disabled { cursor: default; }
+.cricket .assistant-box form button[aria-pressed=true] { background: #a22430; }
+.assistant-box #voice-help { margin: -4px 0 12px; }
 .suggestions { flex-wrap: wrap; gap: 6px; }
 .cricket .suggestions button {
   padding: 8px 10px;
@@ -65,6 +67,17 @@
 .over-review ol { margin: 8px 0 0; list-style: none; padding: 0; }
 .over-review li { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; font-size: 14px; }
 .over-review li b { min-width: 3em; color: #52675c; }
+.highlight-reason {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 800;
+  color: #05523b;
+  background: #dff6e7;
+}
 @media (max-width: 820px) {
   .match-assistant { grid-template-columns: minmax(0, 1fr); }
 }

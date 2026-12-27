@@ -3,13 +3,15 @@ const { matchReport } = require("./match-reports");
 const { createDemo } = require("./demo");
 const { abusive } = require("./language");
 const { addQuiz } = require("./quiz");
+const { subscription } = require("./alerts");
+const { askWithFallback } = require("./gemini");
 
 function cursor(value = "0") {
     requireValue(typeof value === "string" && /^\d{1,10}$/.test(value) && Number(value) <= 2147483647, "Invalid sequence.");
     return Number(value);
 }
 
-function createRoom(prisma) {
+function createRoom(prisma, gemini = null) {
     const demo = createDemo(prisma);
     async function check(value) {
         if (value === "demo") return "demo";
@@ -47,7 +49,7 @@ function createRoom(prisma) {
             })));
         return { balls: events.slice(0, limit), latest: version, hasMore: events.length > limit };
     }
-    return { demo, check, report, history, invalidate: matchId => reads.delete(matchId) };
+    return { demo, check, report, history, gemini, invalidate: matchId => reads.delete(matchId) };
 }
 
 function field(body, key, length) {
@@ -62,6 +64,25 @@ const messageFields = { id: true, text: true, createdAt: true, user: { select: {
 function addRoomRoutes(router, prisma, room, admin) {
     addQuiz(router, prisma, room);
     const base = "/matches/:id";
+    router.get(base + "/alerts", async (req, res) => {
+        const matchId = await room.check(req.params.id);
+        res.json(req.app.locals.alerts.settings(req.sessionId, matchId));
+    });
+    router.post(base + "/alerts", async (req, res) => {
+        const matchId = await room.check(req.params.id);
+        const alerts = req.app.locals.alerts;
+        const settings = alerts.settings(req.sessionId, matchId);
+        if (req.body?.enabled === false) {
+            if (settings.active) alerts.remove(req.sessionId);
+        } else {
+            if (!settings.publicKey) throw new RequestError(503, "Push alerts are not configured.");
+            const value = subscription(req.body?.subscription);
+            requireValue(value, "Unsupported push subscription.");
+            const since = matchId === "demo" ? (await room.demo.score()).version : 0;
+            alerts.register(req, matchId, value, since);
+        }
+        res.json(alerts.settings(req.sessionId, matchId));
+    });
     router.get("/matches/demo", async (req, res) => res.json({ match: await room.demo.match() }));
     router.get("/matches/demo/score", async (req, res) => res.json(await room.demo.score()));
     router.get("/matches/demo/report", async (req, res) => res.json(await room.demo.score(true)));
@@ -72,7 +93,7 @@ function addRoomRoutes(router, prisma, room, admin) {
     router.post(base + "/simulate", admin, async (req, res) => {
         requireValue(req.params.id === "demo", "Simulation is available on the demo fixture only.");
         const ball = await room.demo.advance();
-        req.app.locals.live?.tick();
+        req.app.locals.live?.advance();
         res.json({ ball });
     });
     router.post(base + "/ask", async (req, res) => {
@@ -83,7 +104,12 @@ function addRoomRoutes(router, prisma, room, admin) {
             : state.innings.find(i => i.number === req.body.innings);
         requireValue(row, "Unknown innings.");
         const { analyse } = await import("../frontend/src/matchInsights.js");
-        res.json({ answer: analyse(state, row).answer(question), innings: row.number, version });
+        const localAnswer = analyse(state, row).answer(question);
+        const fallbackText = "I couldn’t match that question. Try a suggestion or enter a player’s full name.";
+        const answer = localAnswer.startsWith("No matching player") || localAnswer.startsWith("More than one player")
+            ? localAnswer
+            : await askWithFallback(room.gemini, { question, state, row, localAnswer, fallbackText });
+        res.json({ answer, innings: row.number, version });
     });
     router.get(base + "/chat", async (req, res) => {
         const matchId = await room.check(req.params.id);

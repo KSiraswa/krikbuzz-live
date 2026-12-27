@@ -227,12 +227,16 @@ The demo is included in the unfiltered fixture list. After login, open
 | POST /api/matches/:id/ask | Send `{"question":"Who is the top scorer?","innings":1}`. Innings defaults to the latest. Returns `answer` and `version`. |
 | GET /api/matches/:id/chat | Returns the latest 50 messages, oldest first. |
 | POST /api/matches/:id/chat | Send `{"text":"Great shot!"}` with up to 280 characters. Returns 201 and `message`. Moderation rejects abuse with 422. More than five accepted posts per account in ten seconds returns 429. |
-| GET /api/matches/:id/leaderboard | Returns the current scoring `quiz`, your entry and the top 20 names and points in `leaderboard`. |
-| POST /api/matches/:id/predictions | Scoring quiz only. Submit `{"round":0,"answer":3}` using the current question and a listed answer. Returns 201 and `entry`. Duplicate or late answers return 409. |
+| GET /api/matches/:id/leaderboard | Returns combined Fan points in `leaderboard`, current `quiz` and open/recent live `challenge` predictions. |
+| POST /api/matches/:id/predictions | Fan only. Submit either a quiz answer (`{"round":0,"answer":3}`) or a live match/over prediction (`{"target":"OVER:1:2","pick":"6-10"}`). Predictions lock before the outcome starts and auto-settle on scoring commits. Duplicate, late or non-Fan entries return 409/403. |
+| GET /api/matches/:id/alerts | Returns `{ publicKey, active }` for Web Push wicket notifications on that match. |
+| POST /api/matches/:id/alerts | Registers or disables (`{"enabled":false}`) an HTTPS Web Push subscription for wicket alerts in the current session. |
 
 One quiz round lasts 15 score revisions. Each question gives a hypothetical
-cricket rule scenario. A correct answer earns one non-transferable point.
-There is no stake, purchase, payout, redemption or real match outcome input.
+cricket rule scenario (1 point). Live predictions cover upcoming overs
+(`0–5`, `6–10`, `11+` runs, 1 point) and match winners before the chase starts
+(2 points), settled automatically from recorded match events. All points are
+non-transferable with no stake, purchase, payout or redemption.
 
 ### Delivery stream
 
@@ -253,16 +257,31 @@ persists one recording, its start time and admin advances. Wall-clock time
 determines the current delivery, including across downtime. Every two seconds
 the sequence advances. The match repeats after the chase without resetting
 the sequence. Historical demo deliveries are reconstructed from the recording.
-Use one server instance and a synchronized system clock.
+Use synchronized system clocks and configure `REDIS_URL` if deploying multiple
+server instances (`TRUST_PROXY_HOPS=1` behind Render/Railway proxies).
+
+### Environment configuration
+
+- **Required:** `DATABASE_URL` (pooled Neon URL), `JWT_SECRET` (32+ chars).
+- **Proxy:** `TRUST_PROXY_HOPS` (`1` behind a single reverse proxy, `0` direct).
+- **Optional Web Push (`VAPID_*`):** `VAPID_SUBJECT` (`mailto:...`),
+  `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (generate via
+  `npx web-push generate-vapid-keys --prefix backend`).
+- **Optional Redis (`REDIS_URL`):** Enables cross-instance Pub/Sub relay in
+  `backend/relay.js`; single-instance servers run without it.
+- **Optional Gemini (`GEMINI_API_KEY`, `GEMINI_MODEL`):** Enables optional
+  server-side `/ask` fallback for unclassified match questions with a 3.5s
+  timeout and automatic local fallback.
 
 ### AI usage and limitations
 
 The server and browser share the question classifier and statistics code.
-It declines weak intent matches and answers supported topics using the
-selected report. Browser questions stay local unless a separate API client
-calls `/ask`. In `language.js`, a small nearest-example classifier selects
-a commentary emphasis, and a template inserts the recorded numbers.
-Scoring writes do not wait on a remote inference service. A small multinomial
-naive Bayes model and a list of blocked terms moderate chat before storage.
-These models use examples supplied in the source. Unfamiliar language can
-be missed or falsely flagged. No hosted LLM or third-party provider is used.
+It declines weak intent matches and unsupported queries (including absent
+players) and answers supported topics using the selected report. Browser
+questions stay local unless a separate API client calls `/ask` (or optional
+`GEMINI_API_KEY` is configured on `/ask`). In `language.js`, a small
+nearest-example classifier selects a commentary emphasis, and context-aware
+templates insert only recorded numbers. Scoring writes never wait on a remote
+inference service. A small multinomial naive Bayes model and blocked-term
+patterns moderate chat before storage. All core features work without any
+third-party AI provider key.

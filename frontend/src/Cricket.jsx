@@ -120,8 +120,8 @@ function Directory({ section, data, admin, refresh, expired }) {
     if (section === 'matches' && filter) {
       const status = row.cancelled ? 'cancelled' : Date.parse(row.startsAt) < now ? 'past' : 'upcoming'
       if (filter === 'ready') return row.setup.stage === 'READY' && matchesSearch(row)
-      if (filter === 'live') return ['LIVE', 'BREAK'].includes(row.setup.stage) && matchesSearch(row)
-      if (filter === 'finished') return row.setup.stage === 'FINISHED' && matchesSearch(row)
+      if (filter === 'live') return (row.demo || ['LIVE', 'BREAK'].includes(row.setup.stage)) && matchesSearch(row)
+      if (filter === 'finished') return !row.demo && row.setup.stage === 'FINISHED' && matchesSearch(row)
       if (status !== filter || (filter === 'upcoming' && row.score)) return false
     }
     return matchesSearch(row)

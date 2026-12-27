@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { classify } from '../src/questionModel.js'
-import { analyse, overTotals } from '../src/matchInsights.js'
+import { analyse, highlightReason, overTotals } from '../src/matchInsights.js'
 
 function fixture() {
   const row = {
@@ -70,6 +70,63 @@ test('suggestions and player queries use recorded figures', () => {
   assert.match(answer('Pat Lee'), /no batting or bowling figures/)
   assert.match(answer('What is the latest delivery?'), /SIX/)
   assert.match(answer('who is the coach?'), /Try a suggestion/)
+  assert.match(answer('How many sixes did Sachin hit?'), /Try a suggestion/)
+  assert.match(answer('How many sixes did Amir Singh hit?'), /Amir Singh.*1 six/)
+  assert.match(answer("What is Amir Singh's strike rate?"), /strike rate 300\.00/)
+  assert.match(answer("What is Jo Ray's economy?"), /economy 24\.00/)
+  assert.match(answer('What is their team score right now?'), /Kites 12\/1/)
+  assert.match(answer('Hey Krikbuzz what is the innings summary?'), /Kites 12\/1/)
+  assert.match(answer('Who scored the most runs?'), /Amir Singh led the scoring with 6/)
+  assert.match(answer('Who hit the most sixes?'), /Most sixes · Amir Singh/)
+  assert.match(answer('Who bowled best?'), /Jo Ray.*1 wicket/)
+  assert.match(answer('What was the run rate yesterday?'), /Try a suggestion/)
+  assert.match(answer("What is Kohli's strike rate?"), /Try a suggestion/)
+})
+
+test('conversational and voice-transcribed cricket queries classify accurately', () => {
+  const cases = {
+    'Hey Krikbuzz what is the team score right now?': 'score',
+    'What is their current run rate?': 'rate',
+    'Were there any sixes hit?': 'boundaries',
+    'How many wickets are left?': 'wickets',
+    'Tell me the batting partnership': 'stand',
+    'Who is on strike right now?': 'crease',
+    'How many balls are remaining?': 'target',
+    'What happened in the previous over?': 'recent',
+    'Who bowled best?': 'bowling',
+    'Innings summary please': 'recap',
+    'Summarize the innings.': 'recap',
+    'Show the top three highlights.': 'highlights',
+    'How many runs did they score?': 'score',
+  }
+  for (const [question, expected] of Object.entries(cases)) {
+    assert.equal(classify(question), expected, question)
+  }
+  assert.match(highlightReason({ wicket: 'BOWLED', total: 0 }, false), /wicket/i)
+  assert.match(highlightReason({ boundary: true, total: 6 }, false), /Maximum/)
+  assert.match(highlightReason({ total: 0 }, true), /finisher/i)
+  const { answer } = analyse({
+    status: 'LIVE', result: null, format: 'T20', overLimit: 20,
+    teams: [
+      { id: 'a', name: 'Kites', players: [{ id: 'one', name: 'Dev Roy' }] },
+      { id: 'b', name: 'Rovers', players: [{ id: 'five', name: 'Jo Ray' }] },
+    ],
+    innings: [{
+      number: 1, battingTeamId: 'a', bowlingTeamId: 'b', runs: 10, wickets: 1, balls: 6, target: null, end: null,
+      batters: { one: { runs: 10, balls: 6, fours: 1, sixes: 1 } },
+      bowlers: { five: { runs: 10, wickets: 1, balls: 6 } },
+      falls: [], extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0 },
+      deliveries: [{ version: 2, over: 1, label: '0.6', total: 6, boundary: true, text: 'Jo Ray to Dev Roy, SIX.' }],
+    }],
+  }, {
+    number: 1, battingTeamId: 'a', bowlingTeamId: 'b', runs: 10, wickets: 1, balls: 6, target: null, end: null,
+    batters: { one: { runs: 10, balls: 6, fours: 1, sixes: 1 } },
+    bowlers: { five: { runs: 10, wickets: 1, balls: 6 } },
+    falls: [], extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0 },
+    deliveries: [{ version: 2, over: 1, label: '0.6', total: 6, boundary: true, text: 'Jo Ray to Dev Roy, SIX.' }],
+  })
+  assert.match(answer('Show the top three highlights.'), /Maximum \(6\).*SIX/)
+  assert.match(answer("What is the player's strike rate?"), /full name/i)
 })
 
 test('over totals include illegal deliveries without counting extra legal balls', () => {
@@ -91,6 +148,17 @@ test('highlights use distinct stored deliveries and recalculate after a correcti
   assert.deepEqual(analyse(state, row).highlights.map(d => d.version), [2, 3, 5])
   row.deliveries = row.deliveries.slice(-2)
   assert.deepEqual(analyse(state, row).highlights.map(d => d.version), [1, 2])
+})
+
+test('innings summary includes the actual last delivery and three ranked highlights', () => {
+  const { row, state } = fixture()
+  row.deliveries.forEach((d, i) => { d.version = 5 - i; d.boundary = d.total >= 4 })
+  row.deliveries.unshift({ version: 6, over: 1, total: 0, legal: true, text: 'Jo Ray to Dev Roy, no run.' })
+  row.end = 'Overs complete'
+  const { recap, highlights } = analyse(state, row)
+  assert.deepEqual(highlights.map(d => d.version), [3, 5, 6])
+  assert.ok(recap.includes(row.deliveries[0].text))
+  assert.ok(highlights.every(ball => row.deliveries.includes(ball)))
 })
 
 test('chase, innings break, final result and Test matches handle different limits', () => {

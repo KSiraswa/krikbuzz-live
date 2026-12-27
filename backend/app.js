@@ -4,6 +4,7 @@ const { createAuth } = require("./auth");
 const { createCricket } = require("./cricket");
 const { createRoom } = require("./room");
 const { attachLive } = require("./live");
+const { createAlerts } = require("./alerts");
 const { configureProduction, serveFrontend, readiness } = require("./production");
 
 function createApp(config) {
@@ -21,7 +22,8 @@ function createApp(config) {
     }, express.json({ limit: "8kb" }));
     app.get("/api/ready", readiness(config.prisma));
     app.use("/api/auth", auth.router);
-    app.locals.room = createRoom(config.prisma);
+    app.locals.room = createRoom(config.prisma, config.gemini);
+    app.locals.alerts = createAlerts(config);
     app.use("/api", auth.authenticate, createCricket(config.prisma, app.locals.room));
     app.use("/api", (req, res) => res.status(404).json({ error: "API route not found." }));
     if (config.dist) serveFrontend(app, config.dist);
@@ -40,7 +42,7 @@ function createApp(config) {
 function createServer(config) {
     const app = createApp(config);
     const server = require("node:http").createServer(app);
-    app.locals.live = attachLive(server, app.locals.verifySession, Boolean(config.dist), app.locals.room);
+    app.locals.live = attachLive(server, app.locals.verifySession, Boolean(config.dist), app.locals.room, config, app.locals.alerts);
     server.closeLive = app.locals.live.close;
     return server;
 }
