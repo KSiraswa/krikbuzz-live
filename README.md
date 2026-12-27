@@ -11,8 +11,67 @@ Live production app: **[krikbuzz-live-production-55d0c841.up.railway.app](https:
 
 [GitHub source](https://github.com/KSiraswa/krikbuzz-live) · [Release evidence and judge checklist](FINAL_SUBMISSION.md)
 
-For a database-independent rehearsal, run `node scripts/local-demo.js` after building. Open the printed signup link, register a temporary account, and optionally confirm `GRANT` at the local prompt. The loopback server uses an isolated PostgreSQL database in memory and loads the two squads and T10 setup. Ctrl+C ends the demo and discards that local state.
-The demo replays a recorded T10 game every two seconds, one delivery at a time.
+## Test logins
+
+| Role | How to sign in | What to try |
+| --- | --- | --- |
+| Fan, self-service | Open [Create an account](https://krikbuzz-live-production-55d0c841.up.railway.app/signup) in an incognito window. Enter a name, an unused email you control and a unique password of at least eight characters. Signup signs you in immediately. | From **Match centre** choose the looping T10 demo, then **Scorecard** and **Ask AI → Match summary**. No developer action or API key is needed. |
+| Fan, dedicated reviewer | At [Log in](https://krikbuzz-live-production-55d0c841.up.railway.app/login) use `krikbuzz.judge.2026@example.org` with the password supplied privately to authorized reviewers. If you have no password, use the self-service route above. | Follow the replay, inspect ball commentary and ask “How many runs did Ravi make?” This account has no scoring permissions. |
+| Admin, isolated rehearsal | Run the local setup below. Register `scorer@example.org` with your own throwaway password in that temporary instance. Enter the same email at the local terminal prompt and type `GRANT`. Refresh the browser. | Choose **Admin → Scoring → Start match** on the local Emerald fixture. No production Admin credentials are distributed. |
+
+Sessions are tab-scoped. Sign in before opening a protected link in the same tab. Use **Account → Log out** to end a session.
+
+## Setup instructions
+
+### Local rehearsal without external services
+
+Use Node.js 24 and npm. From a new checkout run the following in the repository root.
+
+```sh
+npm ci
+npm run setup
+npm run build
+node scripts/local-demo.js
+```
+
+Open the printed signup URL and follow the local Admin steps above. The loopback server applies the migrations to in-memory PostgreSQL via PGlite and prepares two squads and a T10 fixture. A second browser profile can register a Fan account. Ctrl+C discards that local state. No environment file is needed for this path.
+
+### Persistent database and .env.example
+
+For a fresh development database, complete the install and build steps above, then copy [`.env.example`](.env.example) to `backend/.env` **only if that private file does not exist**. Set `DATABASE_URL` to your own pooled Neon connection string and `JWT_SECRET` to a new random secret of at least 32 characters. Leave optional integrations blank unless configured. Never put secrets in frontend variables.
+
+```sh
+npm run db:status --prefix backend
+# Only for a new database or reviewed pending migrations
+npm run db:deploy --prefix backend
+npm run db:check --prefix backend
+npm start
+```
+
+Visit [localhost on port 5000](http://127.0.0.1:5000). For new installations only, see [first Admin setup](backend/README.md#first-admin). The hosted instance already has an Admin and a prepared fixture.
+
+## Feature status
+
+| Capability | Evidence and limits |
+| --- | --- |
+| Public Fan journey | Verified fresh Chrome signup and login, connected replay, changing score, scorecard, Ask AI summary and logout. Anonymous visitors see a welcome page and can register. |
+| Manual scoring and corrections | Verified in isolated Chrome. The hosted manual match was left READY with both XIs, toss and openers configured. |
+| WebSockets, history, commentary, chat, quiz and free predictions | Covered by the earlier [verification report](AUDIT_REPORT.md), including reconnect, moderation, settlement and leaderboard checks. |
+| Local AI | Question classification, player lookup, summaries, highlights and refusal for missing players were tested. These checks cover selected examples. |
+| Mobile, PWA and offline | Responsive layouts, Chrome installability checks and local offline scorecard recovery passed. Actual installation depends on the device. |
+| Optional services | Live Gemini, production Redis, real microphone transcription and device push delivery remain unverified. Voice tests used a substitute recognizer. |
+
+## AI usage log
+
+This is a task-level development record based on the handoff, repository revisions and verification runs. The tool names here identify development assistance. Product behavior is documented under [Ask Krikbuzz](#ask-krikbuzz).
+
+| Phase | Development assistant and work | How the result was checked |
+| --- | --- | --- |
+| Initial implementation | OpenAI Codex helped build the React and Express application, Prisma-backed authentication, role checks, event-based scoring and live match views. | Database integration tests, scoring rules and browser journeys exercised these paths. |
+| Continuation | Google Antigravity continued the existing codebase, including AI integration, release preparation, walkthrough material and the initial first-Admin timeout fix. | The return handoff was inspected at [953168f](https://github.com/KSiraswa/krikbuzz-live/commit/953168f). The previous timeout reproduced on a read-only transaction. |
+| Release and review | Codex verified the timeout, tightened CLI diagnostics and seed conflict checks, added browser checks, reviewed model descriptions against source, and rehearsed the five-minute presentation. | The earlier release passed 71 tests. A separate incognito review verified the deployed Fan path and checked the unstarted production match. |
+
+The [Emerald Strikers vs Crimson Royals fixture](https://krikbuzz-live-production-55d0c841.up.railway.app/matches/790c4be3-dca4-4366-b75b-4b429cb92e6e/live) is the prepared production T10 for [manual scoring and the five-minute presentation](AI_WALKTHROUGH.md#five-minutes). The separate [Kochi Waves vs Jaipur Suns replay](https://krikbuzz-live-production-55d0c841.up.railway.app/matches/demo/live) advances by one recorded delivery every two seconds.
 The Overview page includes match chat, free live predictions and a scoring quiz.
 
 ## Project documentation

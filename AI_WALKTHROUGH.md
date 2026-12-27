@@ -4,18 +4,36 @@
 
 **Opening line** — “A scorer enters a delivery once. A fan can watch it arrive, ask what changed and check the answer against the same scorecard. I’ll show what happens when the scorer corrects a mistake.”
 
-Use the hosted **Kochi Waves vs Jaipur Suns** replay for the Fan experience. Use the disposable localhost fixture for scoring. Production has no seeded manual fixture in this release. Keep a second browser profile ready for the Fan, and avoid displaying credentials, private terminals or the database console.
+The production **Emerald Strikers vs Crimson Royals** T10 is prepared for manual scoring. **Kochi Waves vs Jaipur Suns** is the separate automatic replay. Use the manual match for the five-minute presentation and the local version for practice.
 
 ## Five minutes
 
-| Time | Show | Explain |
+**Before the clock starts** — Sign in with the existing Admin account at [Log in](https://krikbuzz-live-production-55d0c841.up.railway.app/login). Select **Admin**. The Emerald Strikers vs Crimson Royals row should say **Ready**. Open the [verification report](AUDIT_REPORT.md) in a second tab. Keep sign-in details off screen.
+
+**Save the first start for the presentation.** Starting on Railway locks the setup. Undo corrects a delivery but cannot restore the unstarted fixture. To rehearse, use the [local copy](#exact-rehearsal-and-backup). If the match is already live, check its current score before adding any deliveries.
+
+| Clock | What to click | What to say |
 | --- | --- | --- |
-| 0:00–0:35 | Sign in as a Fan and open [the T10 demo](https://krikbuzz-live-production-55d0c841.up.railway.app/matches/demo/live). Wait for a score change. | The two-second recording lets judges see the system working immediately. |
-| 0:35–1:45 | Choose **Ask AI**, **Top scorer**, then ask “How many runs did Ravi make?” Open **Scorecard** for the same innings. | The model selects a question type. Recorded figures supply the numbers. |
-| 1:45–2:20 | Ask “How many sixes did Sachin hit?” and show the response. | A missing player produces a refusal. A shared name prompts clarification. |
-| 2:20–3:10 | Show **Innings highlights**, select a **Runs by over** bar and open **Commentary**. | Compare one delivery across all three views. Explain template selection and ranking. |
-| 3:10–4:20 | Use the prepared local manual match. Click **4** in Admin, watch Fan update, then **Undo last action** and confirm. | A new revision restores the earlier state. Both browsers converge on the corrected score. |
-| 4:20–5:00 | Show the [results table](AUDIT_REPORT.md) and limitations. | Separate the 50-user local run from the 50-socket hosted run. Mention the optional provider and voice limitations. |
+| 0:00–0:35 | In **Admin → Match preparation**, find **Emerald Strikers vs Crimson Royals** and click **Scoring**. Check **Ready for the first ball** and **Connected**. [Direct scoring link](https://krikbuzz-live-production-55d0c841.up.railway.app/matches/790c4be3-dca4-4366-b75b-4b429cb92e6e/live) | “A scorer enters each delivery once. Fans can ask what happened and check the answer against the same scorecard. Emerald won the toss and chose to bat.” |
+| 0:35–1:15 | Click **Start match**. Under **Record delivery**, click **4**, **6**, then **1**. Wait for 4/0, 10/0 and 11/0 respectively. Click **Undo last action** and confirm **OK**. | “I entered one run by mistake. The correction creates a new revision. The score is now 10/0 after two legal balls.” |
+| 1:15–2:30 | Click **Ask AI → Match summary**. Enter questions 2 and 3 below in **Match question**. Press Enter after each. Point to **Local stats**. | “The app recognizes a question type or a player name, then calculates the answer from recorded deliveries. Aarav hit a four and a six.” |
+| 2:30–3:20 | Ask question 4 using **Ask by voice** if available, or type it. Type question 5 and show **Unsupported question**. | “Ten runs from two legal balls gives a run rate of thirty. When a player is missing, the assistant says so.” |
+| 3:20–4:20 | Scroll to **Innings highlights**, then click the first bar under **Runs by over**. Open **Scorecard**, then **Commentary → Boundaries**. | “The three-neighbour model ranks deliveries. Commentary chooses an example and fills a template. Both boundaries are on the scorecard, and the corrected single is gone.” |
+| 4:20–5:00 | Return to **Overview** and show **Connected**. Switch to the results table in the audit report. | “The approved hosted retry delivered all 500 expected updates over 50 concurrent connections. The local assistant works without a Gemini key. The scorecard is the source for every local figure.” |
+
+### Exact questions and expected answers
+
+The following results assume the score is **10/0 after 0.2 overs**. The five prompts and click sequence were checked in Chrome against an isolated copy of the same fixture.
+
+| # | Ask exactly | Check on screen |
+| --- | --- | --- |
+| 1 | Match summary | Emerald Strikers 10/0, play in progress, run rate 30.00 and Aarav Sharma leading with 10. |
+| 2 | Who scored the most runs? | Aarav Sharma with 10. |
+| 3 | How many runs did Aarav Sharma make? | 10 from 2 balls, strike rate 500.00, one four and one six, still batting. |
+| 4 | What is the run rate? | 30.00 runs per over. |
+| 5 | How many sixes did Sachin hit? | No matching player in these teams. |
+
+**Backup** — If the hosted Admin session is unavailable, sign in as a Fan and use the [looping replay](https://krikbuzz-live-production-55d0c841.up.railway.app/matches/demo/live). Ask for a match summary, the top scorer and “How many runs did Ravi make?” Figures change as the recording progresses. Use the local rehearsal for repeatable scoring.
 
 ## Ten minutes
 

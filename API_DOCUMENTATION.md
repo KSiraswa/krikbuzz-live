@@ -60,3 +60,9 @@ The server sets `Cache-Control: no-store` on API routes except `/api/health`. On
 - **Ordering & Replay:** On `/ws`, missed balls with `seq > since` replay in ascending sequence order before `{"type":"SUBSCRIBED","matchId","seq"}` is emitted, followed by live `{"type":"ball",...}`, `{"type":"chat",...}`, and `{"type":"SCORE",...}` events.
 - **Corrections** use `POST /api/matches/:id/score` with `{"version":4,"type":"UNDO"}` using the current version. Refresh `/report` on `SCORE` to see corrections. Manual ball sequence numbers can skip revisions such as selections and undo. A new `/ws` connection without `since` starts at the latest revision.
 - **Revocation / Relay Drop:** Session logout/expiry closes sockets with `1008`; Redis relay drop closes sockets with `1012` so clients reconnect with `since` and replay deterministically from PostgreSQL.
+
+## 6. Matching the competition brief
+
+The tables describe routes implemented by [Express](backend/app.js), including the [match router](backend/cricket.js), [room](backend/room.js) and [WebSocket handler](backend/live.js). The original track brief is needed to verify exact required names, methods, payloads and tool identifiers.
+
+The assistant entry point is `POST /api/matches/:id/ask`. The current implementation calls `analyse(...).explain(...)` and `resolveWithFallback(...)`. The optional [Gemini client](backend/gemini.js) calls `generateContent` over REST with text and compact match context. There is no provider function declaration list or separate named tool registry. These internal functions are not evidence of compliance with a named-tool contract.

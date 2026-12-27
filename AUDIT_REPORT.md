@@ -11,12 +11,26 @@ The working tree was clean at `953168f` and matched GitHub. That commit already 
 | Simple connectivity | `npm run db:check --prefix backend` passed both checks. |
 | Previous transaction settings | Prisma P2028 during transaction acquisition after 2,077 ms, before the first account query. |
 | Revised settings | Serializable transaction acquired after 2,288 ms and completed after 6,327 ms, read-only. The first-Admin script allows 15 seconds each for acquisition and execution. Shared Prisma acquisition now also allows 15 seconds. |
-| Account checks | One non-example registration matched the normalized lookup. Zero Admins at verification. The operator must independently confirm ownership. No role changes were made on Neon. |
+| Account checks | The operator confirmed the interactive promotion and verified access. A subsequent read-only Neon check found exactly one Admin on the non-example registration. There was no active Admin session at that check, so a separate authenticated production sign-in was not attempted. |
 | Permissions and role mapping | SELECT and role UPDATE privileges present. Row security inactive for the connection. PostgreSQL USER maps to FAN and ADMIN maps to ADMIN. |
 | Schema | All seven completed migration checksums matched the repository, including `20261227120000_fan_predictions`. Prisma `db:status` independently reported up to date. |
-| Fixture | The initial production inventory had no custom teams, players or fixtures. No production seed was run. The public looping replay uses DemoStream. |
+| Fixture | The pre-seed inventory had zero teams, players and matches. The approved seed created exactly two teams, 22 players, one [T10 fixture](https://krikbuzz-live-production-55d0c841.up.railway.app/matches/790c4be3-dca4-4366-b75b-4b429cb92e6e/live) and one setup. The separate looping replay uses DemoStream. |
 
 A successful query can coexist with a transaction acquisition timeout. The reproduction establishes a timing failure. It does not identify which part of network, pool or database startup consumed the time. Errors now distinguish start timeout, closed transaction, permissions, schema and conflicts without printing driver messages.
+
+## Production handoff
+
+The live site, `/api/health` and `/api/ready` returned HTTP 200 on [release 7d86da0](https://github.com/KSiraswa/krikbuzz-live/commit/7d86da0e1292d2958959765721ee056e1ed48382). The production roster matched every name, role and jersey in the prepared fixture. The app’s match projection returned **READY**. Both XIs contain 11 active players and the two XIs share no player. Emerald chose to bat, with Aarav Sharma and Rohan Kulkarni opening against Deepak Hooda. The first innings limit is 10 overs. Setup version 1 has no recorded scoring events, and the report returned version 0 with no state.
+
+An isolated Chrome rehearsal used the same seed and production build. It covered Admin login, Scoring, Start match, 4, 6, 1, Undo, the five questions, highlights, over chart, scorecard and boundary filter. It left the production fixture unstarted. The benchmark results below are from the earlier release verification.
+
+## Submission checks · 27 December 2026
+
+The unauthenticated [GitHub repository API](https://api.github.com/repos/KSiraswa/krikbuzz-live) reported a public repository created on 26 December 2026 at 05:04:34 UTC (10:34:34 IST). The remote had one branch, no tags and no pull requests at inspection. The full local clone matched the remote tip.
+
+Gitleaks 8.30.1 scanned all 17 commits through `7d86da0` with redaction enabled and reported zero leaks. An independent scan of all 419 Git objects and the working files compared local secret values and credential patterns without logging them. Two revisions of a synthetic error-redaction test matched a generic database URL pattern. Both contain fictional test data. The scan covers accessible Git objects. No automated scan proves absolute absence of secrets.
+
+Two fresh incognito Chrome contexts opened the public home page with empty cookie and session state. The first registered a dedicated Fan through the UI (201) and logged out (204). The second signed in (200), loaded Match centre, saw a changing live score, opened Scorecard and received a local Ask AI summary. The Fan received 403 from the Admin check. The authenticated setup and score endpoints returned READY, two 11-player XIs and version 0 for the manual match. Logout succeeded with no page errors.
 
 ## Local verification
 

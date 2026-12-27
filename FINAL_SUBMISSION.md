@@ -2,13 +2,27 @@
 
 **[Open the app](https://krikbuzz-live-production-55d0c841.up.railway.app) · [GitHub repository](https://github.com/KSiraswa/krikbuzz-live) · [Judge walkthrough](AI_WALKTHROUGH.md)**
 
-**Tested application commit** [`4434c919a2c5519ce6791f70f1ff63936d0e933e`](https://github.com/KSiraswa/krikbuzz-live/commit/4434c919a2c5519ce6791f70f1ff63936d0e933e). The [latest main revision](https://github.com/KSiraswa/krikbuzz-live/commits/main/) includes the final documentation and benchmark changes. The live `X-Release` header identifies the deployed revision.
+**Verified application build** [`7d86da0e1292d2958959765721ee056e1ed48382`](https://github.com/KSiraswa/krikbuzz-live/commit/7d86da0e1292d2958959765721ee056e1ed48382). The production home page, health and readiness endpoints returned 200. The latest documentation is on [main](https://github.com/KSiraswa/krikbuzz-live/commits/main/). Check the live `X-Release` header on [readiness](https://krikbuzz-live-production-55d0c841.up.railway.app/api/ready) for the deployed revision.
 
 ## Project summary
 
 A scorer records a cricket delivery once. Fans follow its effects on the live score, commentary, player figures and innings highlights. They can ask a question in English and check the response against the scorecard. When the scorer corrects a mistake, the app retains the event history and publishes a new revision. Fan chat, free predictions and a rules quiz share the match room.
 
-**Try it in a minute.** Create a Fan account, open [Kochi Waves vs Jaipur Suns](https://krikbuzz-live-production-55d0c841.up.railway.app/matches/demo/live) and watch the score change. Choose **Ask AI** and try “How many runs did Ravi make?” Compare with **Scorecard**. Then ask “How many sixes did Sachin hit?” to see how the app handles a player outside the lineup. The looping match replays recorded actions every two seconds. Manual scoring is available in the [isolated rehearsal](AI_WALKTHROUGH.md#exact-rehearsal-and-backup).
+**Try it in a minute.** Create a Fan account, open [Kochi Waves vs Jaipur Suns](https://krikbuzz-live-production-55d0c841.up.railway.app/matches/demo/live) and watch the score change. Choose **Ask AI** and try “How many runs did Ravi make?” Compare with **Scorecard**. Then ask “How many sixes did Sachin hit?” to see how the app handles a player outside the lineup. The looping match replays recorded actions every two seconds. For repeat practice, use the [isolated rehearsal](AI_WALKTHROUGH.md#exact-rehearsal-and-backup).
+
+## Live scoring demonstration
+
+[Open the fixture](https://krikbuzz-live-production-55d0c841.up.railway.app/matches/790c4be3-dca4-4366-b75b-4b429cb92e6e/live) · [Five-minute presenter script and exact questions](AI_WALKTHROUGH.md#five-minutes)
+
+| Item | Verified before presentation |
+| --- | --- |
+| Administrator | The operator confirmed successful access. Neon independently showed one Admin account. |
+| Match | Emerald Strikers (EMR) vs Crimson Royals (CRM), T10, National Cricket Ground, 27 December 2026 at 7:30 pm IST. |
+| Lineups | Two active teams, 11 selected players per side, 22 unique players, one fixture and one setup. |
+| Toss and first innings | Emerald won and chose to bat. Aarav Sharma faces the first ball with Rohan Kulkarni at the other end. Deepak Hooda opens for Crimson. |
+| Starting state | READY, 10 overs per side, setup version 1, score version 0, no score events. The match has not started. |
+
+For the live presentation choose **Admin → Scoring → Start match** on the Emerald fixture. Starting locks the setup. Keep it unstarted until the presentation. Only an Admin can score.
 
 ## System design
 
@@ -51,22 +65,42 @@ The first hosted attempt stopped before measurement. The approved retry connecte
 
 ## Competition compliance matrix
 
-The [organizer’s public Round 2 page](https://acciojob.com/aiopen) describes a working AI-first solution, project material, a live URL and a walkthrough. It lists 27 December for submission and walkthrough. The public examples do not establish the assigned cricket rubric. No separate track-specific requirements or scoring weights were verified.
+The [public Round 2 page](https://acciojob.com/aiopen) describes the project, live link and walkthrough. This matrix uses the seven submission portal checks supplied by the participant. It does not assert an organizer score.
 
-| Public expectation | Evidence | Status |
+| Portal requirement | Evidence | Status |
 | --- | --- | --- |
-| Working solution with AI | Match assistant, highlight ranking, commentary and moderation with executable tests | Demonstrable |
-| Repository or project document | Public GitHub repository and this package | Available |
-| Live link | Railway app, health and database readiness | Available |
-| Explain the build, AI use and failure handling | Three timed presentations, source references, transaction reproduction and 38 judge questions | Prepared for presenter |
-| Actual submission and walkthrough | Participant portal | Pending |
+| Public repository created after 21 December at midnight | [GitHub metadata](https://api.github.com/repos/KSiraswa/krikbuzz-live) shows 26 December 2026 at 10:34:34 IST. | PASS |
+| No exposed repository secrets, including history | Redacted all-ref scan and direct secret comparison. See [scan scope](AUDIT_REPORT.md#submission-checks--27-december-2026). | PASS |
+| Works from incognito without developer assistance | Public signup, fresh login, live replay, scorecard, Ask AI and logout passed. | PASS |
+| Accessible through 31 January 2027 | Live now. Private credit and plan evidence is pending. See [hosting options](DEPLOYMENT.md#availability-through-31-january-2027). | UNVERIFIED |
+| README setup, environment template, test logins, feature status and AI usage | [README](README.md) and [blank environment template](.env.example). The dedicated Fan password is private. Self-service signup is available. | PASS |
+| Architecture diagram, data model and trade-offs | [Architecture](ARCHITECTURE.md) sections 1, 3 and 6. | PASS |
+| Exact endpoint and tool names | The [implementation inventory](API_DOCUMENTATION.md) needs comparison with the original assigned brief. | UNVERIFIED |
 
 ## Limitations and final checklist
 
-The public fixture is a replay. The two-team manual fixture is local only. Local model tests cover examples and cannot establish general accuracy. Gemini, production Redis, real microphone transcription and delivery to a physical push device remain unverified. Chrome installability was checked without installing the app on a user device.
+The manual match and the looping replay are separate. Local model tests cover examples and cannot establish general accuracy. Gemini, production Redis, real microphone transcription and delivery to a physical push device remain unverified. Chrome installability was checked without installing the app on a user device.
 
 - [x] Build, automated tests, browser checks, migration verification and release review
 - [x] Publish the application and verify the hosted commit
 - [x] Prepare the isolated T10 rehearsal, screenshots and judge guide
-- [ ] For personal production Admin access, run `npm.cmd run admin:first --prefix backend` in a trusted root terminal, enter your registered email, type `GRANT` and refresh Account. This is separate from the Fan walkthrough.
-- [ ] Review the signed-in participant portal for any additional deliverables and complete the walkthrough. Submit only with the participant’s explicit approval.
+- [x] Confirm production Admin access and verify the database role
+- [x] Seed and validate the production T10 without starting play
+- [x] Rehearse all five prompts and the scoring correction in isolated Chrome
+- [ ] Confirm the hosting allowance and plan transition through 31 January. Compare the original endpoint and tool list with the API inventory.
+- [ ] Use a private portal field for the reviewer Fan password if requested. Keep live credentials out of the repository, screenshots and ZIP.
+- [ ] Sign in privately just before presenting. Verify the Ready row and keep the audit report open.
+- [ ] Check the [participant portal](https://indiaaiopen.acciojob.com/) for the assigned brief, remaining time and required fields. Use the repository and live app links above.
+- [ ] Present or record the walkthrough as requested by the portal. Attach the requested materials, verify the links and submit personally. Save the confirmation.
+
+## Package locations
+
+| Material | Repository path |
+| --- | --- |
+| Submission overview and links | [FINAL_SUBMISSION.md](FINAL_SUBMISSION.md) |
+| Timed scripts, exact questions, backup and 38 judge answers | [AI_WALKTHROUGH.md](AI_WALKTHROUGH.md) |
+| Test evidence and production checks | [AUDIT_REPORT.md](AUDIT_REPORT.md) |
+| System diagram, database and API | [ARCHITECTURE.md](ARCHITECTURE.md), [backend/prisma/schema.prisma](backend/prisma/schema.prisma), [API_DOCUMENTATION.md](API_DOCUMENTATION.md) |
+| Setup and deployment | [README.md](README.md), [DEPLOYMENT.md](DEPLOYMENT.md) |
+| Screenshots | [screenshots/](screenshots/) |
+| Isolated scoring backup | [scripts/local-demo.js](scripts/local-demo.js) |

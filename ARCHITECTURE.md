@@ -59,3 +59,14 @@ flowchart LR
 - Routes validate fields and identifiers. Scoring rejects unexpected action fields. React renders chat as text.
 - Production CSP restricts origins (`default-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`, `connect-src 'self'`).
 - Rate limits guard signup and failed logins (`20` / 15 min) and chat (`5` / 10 sec serialized per user in PostgreSQL).
+
+## 6. Technical trade-offs
+
+| Decision | Benefit | Cost or failure mode |
+| --- | --- | --- |
+| Store an action and full state at each score revision | Current score reads and undo can use a specific snapshot. Version checks reject stale writes. | State is repeated across revisions. Reconstructing detailed reports requires a history query. |
+| Send revision notifications and support ordered delivery replay | Clients can recover missed balls and refresh corrected scores after disconnects. | Reconnects require a cursor and extra reads. An undo can supersede deliveries, so a client must refresh its report. |
+| Re-read the session and role from PostgreSQL | Revocation and role changes take effect on subsequent protected requests. | Database availability and connection startup affect login and protected reads. Readiness checks cover core tables. |
+| Use local question matching with deterministic score calculations | Common questions require no provider account. Answers can be compared with the scorecard. | Unfamiliar wording can be declined or classified incorrectly. Optional external fallback introduces network latency and sends the question and player names to a provider. |
+| Serve the SPA, HTTP API and sockets from one Node service | One origin simplifies deployment and browser access. | A restart disconnects viewers. Multiple replicas require relay testing and attention to process-local state such as push subscriptions. |
+| Cache the public shell and store scorecards in the current tab | A recent scorecard remains readable during an interruption without caching authenticated API responses in the service worker. | A saved view can be stale. Login expiry or clearing the tab removes offline access. |
