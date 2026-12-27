@@ -72,7 +72,7 @@ The [public Round 2 page](https://acciojob.com/aiopen) describes the project, li
 | Public repository created after 21 December at midnight | [GitHub metadata](https://api.github.com/repos/KSiraswa/krikbuzz-live) shows 26 December 2026 at 10:34:34 IST. | PASS |
 | No exposed repository secrets, including history | Redacted all-ref scan and direct secret comparison. See [scan scope](AUDIT_REPORT.md#submission-checks--27-december-2026). | PASS |
 | Works from incognito without developer assistance | Public signup, fresh login, live replay, scorecard, Ask AI and logout passed. | PASS |
-| Accessible through 31 January 2027 | Live now. Private credit and plan evidence is pending. See [hosting options](DEPLOYMENT.md#availability-through-31-january-2027). | UNVERIFIED |
+| Accessible through 31 January 2027 | The current trial is expected to expire on 26 January or earlier. No replacement has been deployed. See [hosting options](DEPLOYMENT.md#availability-through-31-january-2027). | FAIL on current trial |
 | README setup, environment template, test logins, feature status and AI usage | [README](README.md) and [blank environment template](.env.example). The dedicated Fan password is private. Self-service signup is available. | PASS |
 | Architecture diagram, data model and trade-offs | [Architecture](ARCHITECTURE.md) sections 1, 3 and 6. | PASS |
 | Exact endpoint and tool names | The [implementation inventory](API_DOCUMENTATION.md) needs comparison with the original assigned brief. | UNVERIFIED |
