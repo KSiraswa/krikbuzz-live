@@ -53,7 +53,7 @@
    ```sh
    npm run seed:demo --prefix backend
    ```
-6. Verify over the live public `https://` URL:
+7. Verify over the live public `https://` URL (`https://krikbuzz-live-production-55d0c841.up.railway.app`):
    - `GET /api/health` (`200`) and `GET /api/ready` (`200`).
    - Signup/login, `/admin` access (Admin) vs denied (Fan).
    - `/matches/demo/live` shows **Connected** (`wss://`), advances every 2s, replays on reconnect.

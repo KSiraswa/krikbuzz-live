@@ -7,7 +7,8 @@ favourite teams, view live scores, review scorecards and filter commentary.
 Admins manage squads, prepare playing XIs and record match events. The
 scoring engine supports T10, T20, ODI and Test matches.
 
-Try the [looping demo](http://127.0.0.1:5000/matches/demo/live) after signing in.
+Live production app: **[krikbuzz-live-production-55d0c841.up.railway.app](https://krikbuzz-live-production-55d0c841.up.railway.app)**
+Local fallback demo: [127.0.0.1:5000/matches/demo/live](http://127.0.0.1:5000/matches/demo/live) after signing in.
 The demo replays a recorded T10 game every two seconds, one delivery at a time.
 The Overview page includes match chat, free live predictions and a scoring quiz.
 

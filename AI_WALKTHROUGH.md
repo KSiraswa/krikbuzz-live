@@ -18,8 +18,8 @@ This guide provides **three presentation timings** (5 minutes, 10 minutes, and 1
   - React 19 SPA + PWA (`sw.js`, `sessionStorage` offline recovery) -> Express 5 + `ws` (`backend/production-server.js`) -> Prisma ORM + Neon Serverless PostgreSQL (`neondb`, 7/7 migrations applied).
   - Monotonic `seq` ordering and replay buffer (`room.js` + `/ws?matchId=...&since=...`) keep 50 concurrent WebSocket users synced with `0` missing, duplicate, or out-of-order events (`28–113 ms` local latency).
 - **1:45–3:45 | Live Demonstration (Grounded AI & Live Sync):**
-  - Open **Ask AI** (`#/matches/demo/insights`): ask `Who scored the most runs?` (shows **Local stats** badge + answer grounded in live innings report) and an unambiguous single-name player query like `How many runs did Ravi make?` vs an absent player (`Sachin`), plus voice mic control and 3 ranked **Innings highlights** (`Maximum (6)`, `Key wicket`, `Boundary (4)`).
-  - Open **Overview** (`#/matches/demo/live`): show live ball stream, moderated fan chat (Multinomial NB rejects abuse with `422`), live over/winner predictions (`0–5`, `6–10`, `11+`), and Web Push alerts toggle.
+  - Open **Ask AI** (`https://krikbuzz-live-production-55d0c841.up.railway.app/matches/demo/insights`): ask `Who scored the most runs?` (shows **Local stats** badge + answer grounded in live innings report) and an unambiguous single-name player query like `How many runs did Ravi make?` vs an absent player (`Sachin`), plus voice mic control and 3 ranked **Innings highlights** (`Maximum (6)`, `Key wicket`, `Boundary (4)`).
+  - Open **Overview** (`https://krikbuzz-live-production-55d0c841.up.railway.app/matches/demo/live`): show live ball stream, moderated fan chat (Multinomial NB rejects abuse with `422`), live over/winner predictions (`0–5`, `6–10`, `11+`), and Web Push alerts toggle when configured.
 - **3:45–4:30 | AI Pipeline, Security & Failure Isolation:**
   - Scoring commits (`POST /api/matches/:id/score`) never wait on AI. Commentary is template-based (**not** generative LLM prose), and AI errors fall back cleanly to `describe()`.
   - Security: `bcryptjs`, revocable `AuthSession` JWTs, role separation (`FAN` vs `ADMIN`), rate limits, custom security headers in `backend/production.js`, and no PII sent to offline storage or Gemini.
@@ -46,7 +46,7 @@ This guide provides **three presentation timings** (5 minutes, 10 minutes, and 1
   - **Chat Moderation (`language.js`):** Multinomial Naive Bayes with Laplace smoothing + blocked-term regexes rejecting abusive chat (`422`) without raw HTML injection.
   - **Voice Input:** Browser Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`).
 - **6:45–8:45 | Live Demo Sequence:**
-  - Walk through Admin Manual Scoring + UNDO (`#/matches/:id/live`), Demo Live Stream + Chat + Predictions + Leaderboard (`#/matches/demo/live`), Ask AI + Voice + Highlights (`#/matches/demo/insights`), and Offline Scorecard reload recovery.
+  - Walk through Admin Manual Scoring + UNDO (`/matches/<fixtureId>/live`), Demo Live Stream + Chat + Predictions + Leaderboard (`/matches/demo/live`), Ask AI + Voice + Highlights (`/matches/demo/insights`), and Offline Scorecard reload recovery.
 - **8:45–10:00 | Verification, Security, Scalability & Roadmap:**
   - Share local benchmarks (`65/65` tests, `50` WS users, `500/500` deliveries, `0` errors), honest status on optional integrations (`GEMINI_API_KEY`, Web Push HTTPS delivery, live Redis), and future roadmap.
 
@@ -131,30 +131,31 @@ Let's trace all 9 components cleanly for judges:
 
 ## 2. Live Demonstration Sequence (Exact URLs, Clicks & Questions)
 
-Replace `<BASE_URL>` with the deployed HTTPS URL (or `http://127.0.0.1:4000` for localhost backup).
+Replace `<BASE_URL>` with the live public URL **`https://krikbuzz-live-production-55d0c841.up.railway.app`** (or `http://127.0.0.1:4000` for localhost backup).
 
 1. **Match Centre & Authentication:**
-   - Visit `<BASE_URL>/` -> Sign in as Admin (or Fan). Verify **Connected** pill and **Match centre** (`#/`) showing the looping **Kochi Waves vs Jaipur Suns** T10 demo (and seeded fixture if authorized in DB).
+   - Visit `<BASE_URL>/` -> click **Log in** (`/login`) and sign in as Admin (or Fan). Verify **Connected** pill and **Match centre** (`/`) showing the looping **Kochi Waves vs Jaipur Suns** T10 demo (and any seeded fixture if authorized in DB).
 2. **Admin Live Scoring & UNDO (Admin account):**
-   - Navigate to `<BASE_URL>/#/matches/<fixtureId>/live` -> In **Record delivery**, click `4`, `6`, `1`, then click **Undo last action** to verify atomic rollback and leaderboard consistency -> Switch to **Scorecard** (`#/matches/<fixtureId>/scorecard`) to confirm stats recalculate.
+   - Navigate to `<BASE_URL>/matches/<fixtureId>/live` -> In **Record delivery**, click `4`, `6`, `1`, then click **Undo last action** to verify atomic rollback and leaderboard consistency -> Switch to **Scorecard** (`<BASE_URL>/matches/<fixtureId>/scorecard`) to confirm stats recalculate.
 3. **Fan Room, Predictions, Chat Moderation & Leaderboard (Fan account):**
-   - Navigate to `<BASE_URL>/#/matches/demo/live`.
-   - Under **Live fan predictions**, pick `Kochi Waves` (Match winner) and `6–10 runs` for an upcoming over.
+   - Navigate to `<BASE_URL>/matches/demo/live`.
+   - Under **Live fan predictions**, pick `Kochi Waves` (Match winner in Innings 1) and an available over bracket (`0–5`, `6–10`, or `11+` runs) for the upcoming over; wait ~15s across over completion to show live automatic settlement.
    - Under **Fan chat**, submit `"What a great start!"` (`201` accepted), then submit `"You are an idiot"` -> UI shows rejection notice (`422` Multinomial NB + rule block).
-   - Under **Scoring quiz**, select an option and observe **Match leaderboard** updating on settlement.
-   - Click **Get wicket alerts** (when HTTPS & browser notification permission granted) to test Web Push registration (`GET`/`POST /api/matches/demo/alerts`).
+   - Under **Scoring quiz**, select an option and observe **Match leaderboard** updating cleanly.
+   - Click **Get wicket alerts** (when VAPID keys are configured on host & browser permission is granted) to test Web Push registration (`GET`/`POST /api/matches/demo/alerts`).
 4. **Ask AI, Player Queries, Optional Gemini & Voice Controls:**
-   - Click the **Ask AI** tab (`#/matches/demo/insights`).
+   - Click the **Ask AI** tab (`<BASE_URL>/matches/demo/insights`).
    - Click suggestion chips or enter:
-     1. `"Who scored the most runs?"` -> returns `Local stats` badge + recorded top scorer.
-     2. `"How many runs did Ravi make?"` -> resolves unambiguous first name `"Ravi Dev"`.
-     3. `"How many sixes did Sachin hit?"` -> returns `Unsupported question` / absent-player message without inventing stats.
-     4. `"Weather in Spain?"` -> calls `/ask`; with no `GEMINI_API_KEY` shows `Unsupported question` / `AI service unavailable` cleanly rather than fabricating; with a valid key configured, Gemini handles open cricket questions grounded in the prompt or returns `UNSUPPORTED`.
-   - Click the **Microphone** icon next to the submit button (Chromium browser with mic permission) and ask `"What is the run rate?"`.
-   - Review **Innings highlights** (up to 3 distinct key deliveries with grounded badges) and click any bar in **Runs by over** to inspect that over's ball-by-ball log.
-5. **Offline Scorecard Check & Mobile View:**
-   - Open **Scorecard** (`#/matches/demo/scorecard`), simulate offline in DevTools -> reload page -> offline scorecard snapshot loads from `sessionStorage` with clear offline banner.
-   - Resize viewport to `390×844` -> verify zero horizontal overflow across tabs.
+     1. `"Who scored the most runs?"` -> returns `Local stats` badge + recorded top scorer (e.g., `Liam Roy led the scoring with 34.`).
+     2. `"How many runs did Ravi make?"` -> resolves unambiguous first name `"Ravi Dev"` (e.g., `Ravi Dev scored 33 runs from 17 balls...`, or states no figures if he has not batted/bowled yet in Innings 2).
+     3. `"How many sixes did Sachin hit?"` -> returns `Unsupported question` badge + `No matching player in these teams. Try a suggestion or enter a player’s full name.` without inventing stats.
+     4. `"Match summary"` -> returns `Local stats` badge + both innings totals, run rate, chase target, and leaders.
+     5. `"Weather in Spain?"` -> calls `POST /api/matches/demo/ask`; on the current Railway instance where optional `GEMINI_API_KEY` is unset, shows `Unsupported question` cleanly rather than fabricating; when `GEMINI_API_KEY` is configured, Gemini handles open cricket questions grounded in the scorecard JSON or returns `UNSUPPORTED`.
+   - Click the **Microphone** icon (`Ask by voice`) next to the submit button (Chromium browser with mic permission) and ask `"What is the run rate?"`.
+   - Review **Innings highlights** (up to 3 distinct key deliveries with grounded badges such as `Boundary (4)`, `Maximum (6)`, `Key wicket`) and click any bar in **Runs by over** to inspect that over's ball-by-ball log.
+5. **Offline Scorecard Check, Match History & Mobile View:**
+   - Open **Scorecard** (`<BASE_URL>/matches/demo/scorecard`), simulate offline in DevTools -> reload page -> **Offline scorecard** snapshot loads from `sessionStorage` cleanly -> restore network and click **Retry connection** -> recovers **Connected**.
+   - Visit `<BASE_URL>/history` to inspect Match history, and resize viewport to `390×844` -> verify zero horizontal overflow across all tabs.
 
 ---
 
@@ -175,13 +176,17 @@ If public hosting or internet connectivity fails during judging:
 ## 4. Verified Performance, Limitations & Future Scope
 
 ### Verified Local Performance Results
-- **Automated Test Suite (`npm test`):** **65/65 passed** (`9/9` frontend unit, `52/52` backend integration/unit against `@electric-sql/pglite`, `4/4` production release tests) + **ESLint 0 errors**.
+- **Public Application URL:** `https://krikbuzz-live-production-55d0c841.up.railway.app`
+- **Automated Local Suite (`npm test`):** **65/65 passed** (`9/9` frontend unit, `52/52` backend integration/unit against `@electric-sql/pglite`, `4/4` production release tests) + **ESLint 0 errors**.
 - **Production Browser Verification (`npm run test:browser`):** Passed at desktop (`1280×900`) and mobile (`390×844`) widths; zero uncaught errors.
 - **Dependency Security (`npm audit`):** `0` vulnerabilities across root, `backend/`, and `frontend/`.
-- **Supplemental Audit Probes (`dist/audit/*.cjs`):** All 5 probes exited `0`:
+- **Local Supplemental Audit Probes (`dist/audit/*.cjs`):** All 5 probes exited `0`:
   - `load.cjs`: **50** concurrent authenticated users, **500/500** WebSocket deliveries (`0` missing, `0` duplicates, `0` out-of-order), min **28 ms**, median **70 ms**, P95 **111 ms**, max **113 ms**; reconnect replay verified (`["ball-137","ball-138","ball-139","SUBSCRIBED-139","ball-140"]`, `equal: true`, `scoreAgrees: true`).
   - `extra.cjs`, `localmodel.cjs`, `ui.cjs`, `restart.cjs`: all passed (`0` horizontal overflow, offline reload `true`, restart persistence identical, multi-process DB replay verified).
-- **Hosted Results:** *PENDING — live HTTPS hosting deployment and post-deploy verification have not run yet.*
+- **Live Hosted Verification (`https://krikbuzz-live-production-55d0c841.up.railway.app`):**
+  - HTTPS endpoints `/`, `/api/health`, `/api/ready`, `/manifest.webmanifest`, and `/sw.js` all returned `200 OK` (`server: railway-hikari`, matching deployed Vite bundle `index-2cozo9Ji.js`, custom security headers verified).
+  - Fan auth/RBAC (`signup` `201`, `login` `200`, `logout` `204` -> `401`, `/api/auth/admin` & `POST /api/teams` Fan blocked `403`), live WSS (`/ws?matchId=demo` -> `SUBSCRIBED:6090` -> `ball:6091..6092`) + reconnect replay (`?since=6090` -> `ball:6091..6095` + `SUBSCRIBED:6095`), Chromium WSS (`Connected`, `wsErrors: []`, live score progression), live quiz (`201`) + over prediction (`OVER:47:2:7` settled automatically) + leaderboard update, moderated Fan chat (`422` block / `201` allow), Ask AI (`Local stats`, single-token player `Ravi`, absent player `Sachin` -> `Unsupported question`), 3 highlights, Voice control presence, SW + Offline scorecard recovery, and mobile (`390×844`) `0` horizontal overflow all verified live.
+  - Admin manual scoring live on Railway awaits `npm run admin:first --prefix backend`; optional `GEMINI_API_KEY` & `VAPID_*` keys are unset on Railway; hosted 50-client load script (`scripts/hosted-load-check.js`) is ready and awaiting operator approval.
 
 ### Honest Limitations & Future Scope
 - **Commentary generation:** Uses nearest-example TF-IDF classification + deterministic context templates (reliable, zero hallucinations, bounded stylistic variety compared to an LLM).
@@ -241,7 +246,7 @@ If public hosting or internet connectivity fails during judging:
 23. **Q: How did you prevent thundering-herd DB queries when 50 fans open Ask AI / Report at once?**
     A: `room.sharedReport(matchId)` in `backend/room.js` caches the built report for the current score version and coalesces concurrent in-flight build promises for the same `matchId`, invalidated automatically on score commits and UNDOs.
 24. **Q: How are Admin accounts created safely without hardcoding default passwords in Git?**
-    A: Public `/api/auth/register` only ever creates `FAN` accounts. When zero Admins exist in the database, a trusted operator runs interactive CLI `npm run admin:first --prefix backend` with direct `DATABASE_URL` access to promote an existing registered account.
+    A: Public `/api/auth/signup` only ever creates `FAN` accounts. When zero Admins exist in the database, a trusted operator runs interactive CLI `npm run admin:first --prefix backend` with direct `DATABASE_URL` access to promote an existing registered account.
 25. **Q: Why didn't you deploy with multi-instance Redis right away?**
     A: The user directive prioritizes free-tier single-instance hosting first without provisioning paid services. `backend/relay.js` already implements the `ioredis` pub/sub interface and passes unit/mock tests, while real multi-instance deployment awaits provisioning a live Redis instance.
 26. **Q: What happens if `DATABASE_URL` is misconfigured or Neon wakes up cold?**

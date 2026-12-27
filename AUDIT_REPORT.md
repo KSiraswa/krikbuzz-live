@@ -1,8 +1,9 @@
 # Krikbuzz Live — Verification & Audit Report
 
 **Repository:** `KSiraswa/krikbuzz-live` (`main`)
+**Public Production URL:** `https://krikbuzz-live-production-55d0c841.up.railway.app`
 **Neon Database Project:** `silent-tree-89738070` / branch `br-super-sky-bsgw4yxg` / `neondb` (`ep-long-truth-bsgylvnr`, 6-hour recovery window)
-**Audit Baseline Commit:** `ba0290c` (plus current uncommitted release edits ready to commit)
+**Verified Deployed Commit:** `afe3aa4216b266494ea648be510319cd571c7c4b` (`afe3aa4`, *(docs updated afterwards)*)
 
 ---
 
@@ -62,10 +63,15 @@ All checks below ran after source code changes:
 
 ---
 
-## 4. Remaining External / Manual Gates
+## 4. Live Hosted Verification & Remaining Manual Gates
 
-These items cannot be completed automatically locally and require operator action or external credentials:
-1. **Interactive First Admin Promotion:** Register account on app, then run `npm run admin:first --prefix backend`.
-2. **Production Neon Demo Seed Approval:** Approve running `npm run seed:demo --prefix backend` against Neon if you want the pre-built T10 fixture (`Emerald Strikers` vs `Crimson Royals`) immediately live on deploy.
-3. **Public Hosting Deployment:** Connect `KSiraswa/krikbuzz-live` (`main`) on Railway or Render (`npm run release` / `node backend/production-server.js` / `/api/ready`) and set env vars (`NODE_ENV`, `DATABASE_URL`, `JWT_SECRET`, `TRUST_PROXY_HOPS`, plus optional `GEMINI_API_KEY` / `VAPID_*`).
-4. **Post-Deploy Hosted Verification & Controlled Load Test:** Verify live HTTPS, WSS replay, optional live Gemini/Push if keys supplied, and obtain operator approval before running controlled load testing against the hosted endpoint.
+### Verified Live on Railway (`https://krikbuzz-live-production-55d0c841.up.railway.app`)
+- HTTP `/`, `/api/health`, `/api/ready`, `/manifest.webmanifest`, `/sw.js` all `200 OK` (`server: railway-hikari`, bundle `/assets/index-2cozo9Ji.js`).
+- Auth & RBAC (`signup` `201`, `login` `200`, `logout` `204` -> `401`, Fan blocked from Admin routes `403`), live WSS + `?since=` reconnect replay (`SUBSCRIBED:6090` -> `ball:6095`), live score ticks, Quiz & Over prediction automatic settlement (`OVER:47:2:7`), Fan chat moderation (`422` block / `201` accept), Ask AI (local + single-player `Ravi` + absent `Sachin`), 3 highlights, Voice mic button, Service Worker + Offline scorecard reload & recovery, and mobile (`390×844`) `0` horizontal overflow all verified live.
+- Production `GET /api/teams`, `/players`, `/matches` currently show `0` custom teams/players/fixtures (`demo` only); optional `VAPID_*` (`alerts.hasPublicKey: false`) and `GEMINI_API_KEY` are unset on Railway.
+
+### Remaining External / Manual Gates
+1. **Local `.env` Connection String & First Admin Promotion:** Line 2 of local `backend/.env` currently contains `DATABASE_URL=""` (empty quotes), so local CLI `db:check` / `db:status` fail even though Railway `/api/ready` succeeds. Restore your Neon URL in `backend/.env`, verify `npm run db:status --prefix backend` + `npm run db:check --prefix backend`, register your Admin email on the live site, and promote via `npm run admin:first --prefix backend`.
+2. **Production Neon Demo Seed Approval:** Approve running `npm run seed:demo --prefix backend` against Neon if you want `Emerald Strikers` vs `Crimson Royals` seeded into production.
+3. **Controlled Hosted Load-Test Approval:** Run `node scripts/hosted-load-check.js https://krikbuzz-live-production-55d0c841.up.railway.app` once authorized.
+4. **Final Competition Submission:** Explicit user confirmation before submitting.

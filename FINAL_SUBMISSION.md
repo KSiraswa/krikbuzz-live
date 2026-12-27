@@ -2,8 +2,8 @@
 
 **Event:** India AI Open Round 2
 **GitHub Repository:** `https://github.com/KSiraswa/krikbuzz-live` (`main`)
-**Public Application URL:** *PENDING — awaiting Railway / Render deployment confirmation*
-**Base Verified Commit:** `ba0290c` *(updated in the final release commit `"Finalize AI integration, deployment readiness and competition walkthrough"` on `main`)*
+**Public Application URL:** `https://krikbuzz-live-production-55d0c841.up.railway.app`
+**Deployed & Verified Commit Hash:** `afe3aa4216b266494ea648be510319cd571c7c4b` (`afe3aa4`, *(docs updated in subsequent release commit)*)
 
 ---
 
@@ -56,9 +56,9 @@ Detailed diagrams and component responsibilities are documented in [`ARCHITECTUR
 
 ---
 
-## 5. Verified Local Test & Performance Evidence
+## 5. Verified Local & Live Production Test Evidence
 
-All local suites and load probes ran against the final application code on isolated `@electric-sql/pglite` databases and compiled production bundles:
+### Local Build, Test & 50-Client Load Results (Isolated `@electric-sql/pglite` & Chromium)
 
 | Suite / Probe | Scope & Result |
 | --- | --- |
@@ -68,7 +68,18 @@ All local suites and load probes ran against the final application code on isola
 | **Security Vulnerability Audit (`npm audit`)** | `0` vulnerabilities across root, `backend/`, and `frontend/` |
 | **Supplemental Audit (`extra`, `localmodel`, `ui`, `restart`)** | All exited `0` (`AI isolation verified`, `0` mobile/desktop horizontal overflow, `offline reload true`, restart DB parity) |
 | **Local 50-Client Load Test (`load.cjs`)** | **50** concurrent authenticated users, **500/500** WebSocket deliveries, **0** missing / **0** duplicate / **0** out-of-order, min **28 ms**, median **70 ms**, P95 **111 ms**, max **113 ms**, reconnect replay verified |
-| **Hosted Performance Test** | *PENDING — awaiting public Railway/Render URL and operator approval for controlled hosted load testing* |
+
+### Live Production Verification (`https://krikbuzz-live-production-55d0c841.up.railway.app`)
+
+| Production Area | Observed Live Result |
+| --- | --- |
+| **HTTPS Endpoints & Deployed Release** | `/`, `/api/health` (`{"status":"ok"}`), `/api/ready` (`{"status":"ready"}`), `/manifest.webmanifest`, `/sw.js` all returned `200 OK` (`server: railway-hikari`, asset `/assets/index-2cozo9Ji.js` confirming `afe3aa4`, security headers active). |
+| **Auth, RBAC & Session Revocation** | Anonymous `/api/matches` & `demo/report` -> `401`; Fan `/api/auth/signup` -> `201`, `/login` -> `200`, `/me` -> `200`, `/logout` -> `204` (`401` after revoke); Fan blocked on `/api/auth/admin` & `POST /api/teams` (`403`). |
+| **Live Demo WSS & Reconnect Replay** | Direct `wss://.../ws?matchId=demo` emitted `SUBSCRIBED:6090`, `ball:6091`, `ball:6092`; reconnect `&since=6090` replayed `ball:6091..6095` + `SUBSCRIBED:6095`. Chromium connected (`wsErrors: []`, **Connected** pill active, score updated live). |
+| **Predictions, Quiz & Leaderboard** | Quiz entry -> `201` (`correct: true`) & leaderboard points updated (`1`); open over prediction `OVER:47:2:7` -> `201` & settled automatically (`settledAt` timestamp recorded). |
+| **Chat Moderation & Ask AI** | Abusive chat -> `422`, positive chat -> `201`. Ask AI returned `Local stats` for top scorer, unambiguous player `Ravi`, and match summary; `Unsupported question` for absent `Sachin` (`No matching player...`) and out-of-scope query; `3` ranked highlights (`Boundary (4)`, `Maximum (6)`, `Key wicket`); Voice mic button present. |
+| **PWA, Offline Scorecard & Mobile** | SW registered/controlled (`apiCached: false`), `sessionStorage` snapshot saved; Chromium offline reload displayed `Offline scorecard` + batting table and recovered **Connected**; mobile (`390×844`) had `0` horizontal overflow across tabs (`pageErrors: []`). |
+| **Production Inventory & Optional Env** | Live `GET /api/teams`, `players`, `matches` returned `0` custom teams/players/matches (`demo` only); `alerts` `hasPublicKey: false`; `GEMINI_API_KEY` unset; hosted 50-client script (`scripts/hosted-load-check.js`) ready & **awaiting approval**. |
 
 ---
 
@@ -101,17 +112,29 @@ Fresh screenshots captured from the compiled application with fictional test dat
 
 ## 8. Feature & Competition Compliance Matrix
 
-*Note: An official India AI Open Round 2 scoring rubric PDF is not present in this repository; compliance below maps verified implementation & test criteria against the requested technical specifications without assuming unverified external criteria.*
+*Note: An official India AI Open Round 2 scoring rubric file is not present in this repository; compliance below maps verified implementation & test criteria against the requested technical specifications without assuming unverified external criteria.*
 
 | Capability Area | Verification Status | Notes |
 | --- | --- | --- |
-| Authentication, RBAC (`FAN` / `ADMIN`), `AuthSession` revocation | Verified Locally (`test`, `extra.cjs`) | Interactive `admin:first` ready for production |
-| Live Manual Scoring, UNDO & Looping T10 Demo | Verified Locally (`test`, `extra.cjs`, `restart.cjs`) | Deterministic demo seed script `seed:demo` ready & PGlite-tested |
-| Real-Time WebSockets, Ordering & Reconnection Replay | Verified Locally (`50` users, `500/500`, `0` lost) | Hosted WSS + load test pending deploy & approval |
-| Live Predictions, Quiz, Leaderboard & Partial-Over `VOID` | Verified Locally (`test`, `room.test.js`) | Coalesced `$transaction` settlement |
-| Moderated Fan Chat (Multinomial NB + Rate Limit) | Verified Locally (`extra.cjs`, `ui.cjs`) | `422` block / `429` burst / zero raw HTML |
-| Ask AI (Local TF-IDF + Player NLU + Optional Gemini `/ask`) | Verified Locally + Mock Gemini | UI status badges clear; live Gemini awaits `GEMINI_API_KEY` |
-| k-NN Innings Highlights, Commentary & Voice Controls | Verified Locally (`ui.cjs`, screenshots) | Voice mic tested via presence + mock hook; Chromium speech API in live browser |
-| Offline Scorecard (`sessionStorage`) & PWA Service Worker | Verified Locally (`ui.cjs`) | Reload offline scorecard verified `true` |
-| Neon PostgreSQL Migrations & Safety | Verified (`7/7` applied) | Zero destructive operations run on Neon |
-| Public HTTPS Hosting & Submission Entry | **PENDING** | Awaiting Railway/Render deploy, `admin:first`, and user final confirmation |
+| Authentication, RBAC (`FAN` / `ADMIN`), `AuthSession` revocation | Verified Locally + **Verified Live** | Interactive `admin:first` awaits operator email entry after local `.env` `DATABASE_URL` fix |
+| Live Manual Scoring, UNDO & Looping T10 Demo | Verified Locally (`test`, `ui`) + **Demo Verified Live** | Demo fixture script (`seed:demo`) ready & awaiting Neon approval |
+| Real-Time WebSockets, Ordering & Reconnection Replay | Verified Locally (`50` users) + **WSS Replay Verified Live** | Hosted 50-client load script (`scripts/hosted-load-check.js`) awaiting approval |
+| Live Predictions, Quiz, Leaderboard & Partial-Over `VOID` | Verified Locally + **Verified Live** (`OVER:47:2:7` settled) | Coalesced `$transaction` settlement |
+| Moderated Fan Chat (Multinomial NB + Rate Limit) | Verified Locally + **Verified Live** (`422` block / `201` allow) | `0` raw HTML rendering |
+| Ask AI (Local TF-IDF + Player NLU + Optional Gemini `/ask`) | Verified Locally + **Verified Live** | Live Gemini awaits optional `GEMINI_API_KEY` on Railway |
+| k-NN Innings Highlights, Commentary & Voice Controls | Verified Locally + **Verified Live** | Live browser voice button verified; Chromium mic speech tested locally via test double |
+| Offline Scorecard (`sessionStorage`) & PWA Service Worker | Verified Locally + **Verified Live** | Offline reload & reconnect recovery verified on Railway |
+| Neon PostgreSQL Migrations & Safety | **Verified (`7/7` applied, `/api/ready` 200 on Railway)** | Local `backend/.env` `DATABASE_URL=""` needs pasting locally for CLI commands |
+| Public HTTPS Hosting & Submission Entry | **Public URL Live** / Entry **PENDING Approval** | Awaiting `admin:first`, optional seed/load-test approval & final submission confirmation |
+
+---
+
+## 9. Final Submission Checklist
+
+- [x] Code, tests, and walkthrough pushed to `KSiraswa/krikbuzz-live` (`main`)
+- [x] Railway deployment online at `https://krikbuzz-live-production-55d0c841.up.railway.app` (`/api/health` & `/api/ready` 200)
+- [x] Live Fan auth, WSS + reconnect replay, demo scoring, chat moderation, Ask AI, predictions/leaderboard, PWA offline scorecard & mobile verified
+- [ ] Restore local Neon `DATABASE_URL` in `backend/.env` and promote first Admin via `npm run admin:first --prefix backend`
+- [ ] *(Optional)* Approve running `npm run seed:demo --prefix backend` against production Neon and test Admin live scoring/UNDO on hosted UI
+- [ ] *(Optional)* Approve running `node scripts/hosted-load-check.js https://krikbuzz-live-production-55d0c841.up.railway.app`
+- [ ] Submit final competition entry with explicit user confirmation
