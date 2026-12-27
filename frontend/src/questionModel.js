@@ -5,6 +5,7 @@ const examples = {
     'give me a recap', 'summarise the match', 'summary', 'summarize this game', 'what happened',
     'catch me up', 'match update', 'story so far', 'innings summary',
     'match summary', 'innings recap', 'overview of the innings', 'summarize the innings',
+    'match recap', 'innings overview',
   ],
   highlights: [
     'highlights', 'show highlights', 'top three highlights', 'top 3 highlights',
@@ -19,24 +20,27 @@ const examples = {
   rate: [
     'run rate', 'current run rate', 'how fast are they scoring', 'runs per over',
     'scoring rate', 'crr', 'how fast are they batting', 'current scoring rate',
+    'what is the run rate', 'scoring rate now',
   ],
   target: [
     'what is the target', 'how many more runs are needed', 'runs to win', 'what do they need to win',
     'chase', 'required run rate', 'runs needed', 'balls left', 'overs remaining',
     'how many balls are left', 'rrr', 'how many runs do we need', 'how much do they need',
     'how many more balls remain', 'needed off remaining balls', 'how is the chase going',
-    'runs remaining', 'overs left', 'balls remaining',
+    'runs remaining', 'overs left', 'balls remaining', 'how many runs needed', 'runs required', 'required rate',
   ],
   batting: [
     'who is the top scorer', 'top batter', 'best batsman', 'who has scored the most runs',
     'highest individual score', 'highest score', 'leading run scorer', 'batting leaders',
     'who made the most runs', 'most runs', 'leading with the bat', 'which batsman scored the highest runs',
-    'highest scorer', 'who batted best', 'best batting',
+    'highest scorer', 'who batted best', 'best batting', 'top run scorer', 'highest run scorer',
+    'leading batter', 'who has the most runs',
   ],
   bowling: [
     'best bowler', 'bowling leaders', 'who took the most wickets', 'top wicket taker',
     'leading bowler', 'most wickets', 'bowling figures', 'who bowled best',
     'best bowling', 'highest wicket taker', 'leading wicket taker', 'most wickets taken',
+    'who took most wickets', 'best bowler figures',
   ],
   crease: [
     'who is batting', 'batters at the crease', 'who is on strike', 'striker',
@@ -55,11 +59,12 @@ const examples = {
   stand: [
     'partnership', 'current partnership', 'how many runs together', 'runs scored together',
     'how many runs did they score together', 'partnership runs', 'current stand',
-    'batting partnership',
+    'batting partnership', 'current batting partnership', 'runs in this partnership',
   ],
   extras: [
     'extras', 'wide balls', 'wides', 'how many no balls', 'byes', 'leg byes',
     'extra runs conceded', 'how many extras', 'how many wides', 'wides and no balls',
+    'how many extras conceded', 'total extras', 'wide and no ball runs',
   ],
   wickets: [
     'last wicket', 'who took the last wicket', 'who got out', 'latest dismissal',
@@ -77,11 +82,11 @@ const examples = {
   ],
   delivery: [
     'last ball', 'what happened on the last delivery', 'latest delivery',
-    'most recent ball', 'previous ball', 'last delivery',
+    'most recent ball', 'previous ball', 'last delivery', 'previous delivery', 'what happened last ball',
   ],
   result: [
     'who won', 'winner', 'what was the result', 'winning margin', 'final result',
-    'who won the match', 'is the game over', 'match result', 'final outcome',
+    'who won the match', 'is the game over', 'match result', 'final outcome', 'who is winning',
   ],
 }
 
@@ -92,12 +97,15 @@ const stop = new Set((
   'for from get give going has have having he hello hey hi how i in into is it its just know krikbuzz let ' +
   'me my now of ok okay on or our please really right show so some still tell than that the ' +
   'their them there these they this those to today uh um up us very was we well were what when where ' +
-  'which who whom whose with you your many much currently taken team teams side sides innings inning'
+  'which who whom whose with you your many much currently taken team teams side sides innings inning player players'
 ).split(' '))
 
 const synonyms = new Map([
   ['batsman', 'batter'],
-  ['batsmen', 'batters'],
+  ['batsmen', 'batter'],
+  ['batters', 'batter'],
+  ['bowlers', 'bowler'],
+  ['concede', 'conceded'],
   ['summarise', 'summary'],
   ['summarize', 'summary'],
   ['summarised', 'summary'],

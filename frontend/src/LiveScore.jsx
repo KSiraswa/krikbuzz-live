@@ -182,7 +182,7 @@ export default function LiveScore({ match, admin: isAdmin, request, view }) {
       {admin && <Link to={'/admin/matches/' + match.id}>Review setup</Link>}
       {error && <p role="alert">{error}</p>}
     </section>}
-    {state && detailed && <MatchReport state={state} view={view} />}
+    {state && detailed && <MatchReport state={state} view={view} matchId={match.id} request={request} />}
     {state && !detailed && <WicketAlerts request={request} matchId={match.id} />}
     {state && !detailed && !admin && <a className="room-jump" href="#fan-room">Fan chat &amp; scoring quiz ↓</a>}
     {state && !detailed && <div className={'score-grid' + (admin ? ' with-controls' : '')}>

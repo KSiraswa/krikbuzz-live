@@ -129,7 +129,7 @@ function createCricket(prisma, room) {
     addRoomRoutes(router, prisma, room, admin);
     addMatchSetupRoutes(router, prisma, admin);
     addScoreRoutes(router, prisma, admin);
-    addReportRoutes(router, prisma);
+    addReportRoutes(router, prisma, room);
 
     for (const [plural, model] of Object.entries({ teams: "team", players: "player", matches: "match" })) {
         const path = "/" + plural;

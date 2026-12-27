@@ -36,7 +36,7 @@ function compactReport(state, row) {
 }
 
 async function askGemini({ apiKey, model = DEFAULT_MODEL, fetchImpl = fetch }, { question, state, row }) {
-    if (!apiKey || typeof apiKey !== "string" || !apiKey.trim()) return null;
+    if (!apiKey || typeof apiKey !== "string" || !apiKey.trim()) return { ok: false, reason: "unconfigured" };
     const context = JSON.stringify(compactReport(state, row));
     const prompt = [
         "You are a factual cricket match assistant for Krikbuzz Live.",
@@ -63,22 +63,41 @@ async function askGemini({ apiKey, model = DEFAULT_MODEL, fetchImpl = fetch }, {
         }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!response.ok) return null;
+    if (!response.ok) return { ok: false, reason: "unavailable" };
     const payload = await response.json().catch(() => null);
     const text = payload?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-    if (!text || text === "UNSUPPORTED" || /\b(undefined|NaN|null)\b/.test(text)) return null;
-    return text;
+    if (!text) return { ok: false, reason: "unavailable" };
+    if (text === "UNSUPPORTED") return { ok: false, reason: "unsupported" };
+    if (/\b(undefined|NaN|null)\b/.test(text)) return { ok: false, reason: "unavailable" };
+    return { ok: true, text };
 }
 
-async function askWithFallback(config, { question, state, row, localAnswer, fallbackText }) {
-    if (localAnswer && localAnswer !== fallbackText) return localAnswer;
-    try {
-        const external = await askGemini(config || {}, { question, state, row });
-        if (external) return external;
-    } catch {
-        // Automatic fallback to local answer on timeout or provider failure.
+const UNAVAILABLE_TEXT = "The optional AI service is temporarily unavailable. Try a suggested cricket question or a player’s full name.";
+
+async function resolveWithFallback(config, { question, state, row, localAnswer, localKind, fallbackText }) {
+    const matched = localKind ? localKind === "matched" : Boolean(localAnswer && localAnswer !== fallbackText);
+    if (matched) return { answer: localAnswer, status: "answered", source: "local" };
+    if (localKind && localKind !== "unclassified") {
+        return { answer: localAnswer, status: "unsupported", source: "local" };
     }
-    return localAnswer || fallbackText;
+    if (!config?.apiKey || typeof config.apiKey !== "string" || !config.apiKey.trim()) {
+        return { answer: localAnswer || fallbackText, status: "unsupported", source: "local" };
+    }
+    try {
+        const external = await askGemini(config, { question, state, row });
+        if (external.ok) return { answer: external.text, status: "answered", source: "gemini" };
+        if (external.reason === "unsupported") {
+            return { answer: fallbackText, status: "unsupported", source: "gemini" };
+        }
+        return { answer: UNAVAILABLE_TEXT, status: "unavailable", source: "gemini" };
+    } catch {
+        return { answer: UNAVAILABLE_TEXT, status: "unavailable", source: "gemini" };
+    }
 }
 
-module.exports = { askWithFallback, compactReport };
+async function askWithFallback(config, options) {
+    const result = await resolveWithFallback(config, options);
+    return result.status === "unavailable" ? (options.localAnswer || options.fallbackText) : result.answer;
+}
+
+module.exports = { askWithFallback, resolveWithFallback, compactReport };

@@ -88,7 +88,7 @@ function overBracket(report, innNum, overNum) {
         return report?.status === "FINISHED" ? "VOID" : null;
     }
     if (inn.balls < overNum * 6 && !inn.end && report.status !== "FINISHED") return null;
-    if (inn.balls < overNum * 6 && report.result === "No result") return "VOID";
+    if (inn.balls < overNum * 6) return "VOID";
     const deliveries = inn.deliveries.filter(d => d.over === overNum);
     if (!deliveries.length) return "VOID";
     const runs = deliveries.reduce((sum, d) => sum + d.total, 0);
@@ -176,7 +176,9 @@ async function matchContext(prisma, room, matchId) {
     };
 }
 
-async function settlePredictions(prisma, room, matchId, existingCtx = null) {
+const activeSettlements = new WeakMap();
+
+async function runSettlement(prisma, room, matchId, existingCtx = null) {
     const ctx = existingCtx || await matchContext(prisma, room, matchId);
     const rows = await prisma.prediction.findMany({
         where: ctx.demo ? { matchId, settledAt: null } : { matchId },
@@ -193,24 +195,53 @@ async function settlePredictions(prisma, room, matchId, existingCtx = null) {
         outcomes.set(target, await evaluateTarget(ctx, target, loadManualReport));
     }
     const now = new Date();
-    const updates = [];
+    const settleGroups = new Map();
+    const resetIds = [];
     for (const row of rows) {
         const outcome = outcomes.get(row.target);
         if (outcome?.settled && !row.settledAt) {
             const correct = row.pick === outcome.winner;
-            updates.push(prisma.prediction.update({
-                where: { id: row.id },
-                data: { correct, points: correct ? outcome.points : 0, settledAt: now },
-            }));
+            const points = correct ? outcome.points : 0;
+            const key = `${correct}:${points}`;
+            if (!settleGroups.has(key)) settleGroups.set(key, { correct, points, ids: [] });
+            settleGroups.get(key).ids.push(row.id);
         } else if (!outcome?.settled && row.settledAt) {
-            // Reset if an Admin UNDO reverted the deciding delivery or result.
-            updates.push(prisma.prediction.update({
-                where: { id: row.id },
-                data: { correct: null, points: null, settledAt: null },
-            }));
+            resetIds.push(row.id);
         }
     }
-    if (updates.length) await prisma.$transaction(updates);
+    if (!settleGroups.size && !resetIds.length) return;
+    const ops = [];
+    for (const group of settleGroups.values()) {
+        ops.push(prisma.prediction.updateMany({
+            where: { id: { in: group.ids }, settledAt: null },
+            data: { correct: group.correct, points: group.points, settledAt: now },
+        }));
+    }
+    if (resetIds.length) {
+        // Reset if an Admin UNDO reverted the deciding delivery or result.
+        ops.push(prisma.prediction.updateMany({
+            where: { id: { in: resetIds }, settledAt: { not: null } },
+            data: { correct: null, points: null, settledAt: null },
+        }));
+    }
+    await prisma.$transaction(ops);
+}
+
+async function settlePredictions(prisma, room, matchId, existingCtx = null) {
+    let byMatch = activeSettlements.get(prisma);
+    if (!byMatch) {
+        byMatch = new Map();
+        activeSettlements.set(prisma, byMatch);
+    }
+    if (byMatch.has(matchId)) {
+        if (existingCtx) return byMatch.get(matchId);
+        await byMatch.get(matchId).catch(() => {});
+    }
+    const pending = runSettlement(prisma, room, matchId, existingCtx).finally(() => {
+        if (byMatch.get(matchId) === pending) byMatch.delete(matchId);
+    });
+    byMatch.set(matchId, pending);
+    return pending;
 }
 
 function addQuiz(router, prisma, room) {

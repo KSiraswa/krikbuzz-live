@@ -55,10 +55,20 @@ const batMetrics = new Set(['runs', 'balls', 'fours', '4s', 'sixes', '6s', 'boun
 const bowlMetrics = new Set(['wickets', 'economy', 'economy rate', 'econ', 'overs', 'maidens', 'dots', 'bowling'])
 const genericSubjects = new Set([
   'the', 'this', 'that', 'these', 'those', 'their', 'our', 'my', 'they', 'them', 'we', 'us', 'it',
+  'someone', 'anyone', 'somebody', 'anybody', 'everyone', 'nobody',
   'team', 'the team', 'this team', 'batting team', 'bowling team', 'either team', 'both teams',
   'side', 'innings', 'this innings', 'match', 'this match', 'game', 'current', 'total', 'required',
   'last', 'latest', 'first', 'best', 'top', 'most', 'all', 'overall', 'powerplay', 'today',
 ])
+
+const metricStop = new Set(['runs', 'balls', 'fours', 'sixes', 'boundaries', 'wickets', 'overs', 'maidens', 'dots', 'figures', 'stats', 'batting', 'bowling', 'score', 'dismissal', 'status', 'out', 'not'])
+
+function matchPlayers(candidate, players) {
+  const full = players.filter(p => normalize(p.name) === candidate)
+  if (full.length) return full
+  if (!candidate || candidate.includes(' ') || metricStop.has(candidate) || genericSubjects.has(candidate)) return []
+  return players.filter(p => normalize(p.name).split(' ').includes(candidate))
+}
 
 function formatBat(player, bat) {
   const sr = bat.balls ? (bat.runs * 100 / bat.balls).toFixed(2) : '0.00'
@@ -92,10 +102,10 @@ function playerFigures(player, row, metric = '') {
 
 function extractPlayerQuery(question, text, players) {
   const metricList = 'runs|balls|fours|4s|sixes|6s|boundaries|wickets|strike rate|sr|economy rate|economy|econ|overs|maidens|dots|figures|stats|batting|bowling|score|dismissal|status'
-  const didPattern = new RegExp('^how many (' + metricList + ') did (.+?) (?:hit|score|make|take|bowl|concede|face|play|have)$')
-  const ofPattern = new RegExp('^(?:what (?:is|was) |show |give me |tell me |get )?(' + metricList + ') (?:for|of|by) (.+)$')
-  const tailPattern = new RegExp('^(?:what (?:is|was) |show |give me |tell me |get )?(.+?) (' + metricList + ')$')
-  const boolPattern = /^(?:did (.+?) (?:bat|bowl|get out|score|take a wicket)|how did (.+?) (?:play|bat|bowl|do|perform)|is (.+?) (?:out|not out|batting|bowling))$/
+  const didPattern = new RegExp('^how many (' + metricList + ') (?:did|has|have) (.+?) (?:hit|scored?|made?|make|taken?|take|bowled?|bowl|conceded?|concede|faced?|face|played?|play|had|have)$')
+  const ofPattern = new RegExp('^(?:what (?:is|are|was|were) |show |give me |tell me |get )?(?:the )?(' + metricList + ') (?:for|of|by) (.+)$')
+  const tailPattern = new RegExp('^(?:what (?:is|are|was|were) |show |give me |tell me |get )?(.+?) (' + metricList + ')$')
+  const boolPattern = /^(?:(?:did|has|have) (.+?) (?:bat(?:ted)?|bowl(?:ed)?|get out|got out|score(?:d)?|take a wicket|taken a wicket)|how (?:did|has|have) (.+?) (?:play(?:ed)?|bat(?:ted)?|bowl(?:ed)?|do|done|perform(?:ed)?)|is (.+?) (?:out|not out|batting|bowling)|tell me about (.+))$/
 
   let match = didPattern.exec(text)
   if (match && !genericSubjects.has(match[2])) return { name: match[2], metric: match[1] }
@@ -103,13 +113,13 @@ function extractPlayerQuery(question, text, players) {
   if (match && !genericSubjects.has(match[2])) return { name: match[2], metric: match[1] }
   match = boolPattern.exec(text)
   if (match) {
-    const candidate = match[1] || match[2] || match[3]
+    const candidate = match[1] || match[2] || match[3] || match[4]
     if (!genericSubjects.has(candidate)) return { name: candidate, metric: '' }
   }
   const hasPossessive = /['’]s\b/i.test(question)
   match = tailPattern.exec(text)
   if (match && !/^(?:who|which|how|when|where|why)\b/.test(text) && !genericSubjects.has(match[1])) {
-    const directMatches = players.filter(p => normalize(p.name) === match[1])
+    const directMatches = matchPlayers(match[1], players)
     if (hasPossessive || directMatches.length) {
       return { name: match[1], metric: match[2], ...(directMatches.length && { directMatches }) }
     }
@@ -117,6 +127,8 @@ function extractPlayerQuery(question, text, players) {
   const fullNameHit = players.filter(p => text === normalize(p.name) ||
     new RegExp('\\b' + normalize(p.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(text))
   if (fullNameHit.length) return { name: normalize(fullNameHit[0].name), metric: '', directMatches: fullNameHit }
+  const directTokenMatches = matchPlayers(text, players)
+  if (directTokenMatches.length) return { name: text, metric: '', directMatches: directTokenMatches }
   return null
 }
 
@@ -226,19 +238,38 @@ export function analyse(state, row) {
       '. Non-striker · ' + (names.get(row.nonStrikerId) || 'Awaiting selection') +
       '. Bowler · ' + (names.get(row.bowlerId) || 'Awaiting selection') + '.' : 'This innings has ended.',
   }
-  function answer(question) {
+  function explain(question) {
     const text = normalize(question)
     const pq = extractPlayerQuery(question, text, players)
     if (pq && /^(?:a |the )?player$/.test(pq.name)) {
-      return 'Specify a player’s full name from the playing XI (for example, ask about a batter or bowler on the scorecard).'
+      return {
+        kind: 'specify_player',
+        text: 'Specify a player’s full name from the playing XI (for example, ask about a batter or bowler on the scorecard).',
+      }
     }
     if (pq && !genericSubjects.has(pq.name)) {
-      const matches = pq.directMatches || players.filter(player => normalize(player.name) === pq.name)
-      if (matches.length > 1) return 'More than one player has that name. Check the scorecard for both teams.'
-      if (matches.length) return playerFigures(matches[0], row, pq.metric)
-      return 'No matching player in these teams. Try a suggestion or enter a player’s full name.'
+      const matches = pq.directMatches || matchPlayers(pq.name, players)
+      if (matches.length > 1) {
+        return {
+          kind: 'ambiguous_player',
+          text: 'More than one player matches that name (' + join(matches.map(m => m.name)) + '). Enter the player’s full name.',
+        }
+      }
+      if (matches.length) return { kind: 'matched', text: playerFigures(matches[0], row, pq.metric) }
+      return {
+        kind: 'absent_player',
+        text: 'No matching player in these teams. Try a suggestion or enter a player’s full name.',
+      }
     }
-    return facts[classify(question)] || 'I couldn’t match that question. Try a suggestion or enter a player’s full name.'
+    const topic = classify(question)
+    if (topic && facts[topic]) return { kind: 'matched', text: facts[topic] }
+    return {
+      kind: 'unclassified',
+      text: 'I couldn’t match that question. Try a suggestion or enter a player’s full name.',
+    }
   }
-  return { totals, recap: recap.join(' '), highlights: moments, answer }
+  function answer(question) {
+    return explain(question).text
+  }
+  return { totals, recap: recap.join(' '), highlights: moments, answer, explain }
 }

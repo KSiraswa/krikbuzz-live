@@ -79,6 +79,7 @@ function addScoreRoutes(router, prisma, admin) {
             const wicket = type === "BALL" && row.recent.at(-1)?.wicket
                 ? { runs: row.runs, wickets: row.wickets } : null;
             await settlePredictions(prisma, null, matchId).catch(() => {});
+            req.app.locals.room?.invalidate(matchId);
             req.app.locals.live?.publish(matchId, saved.version, wicket);
             res.status(201).json(saved);
         } catch (error) {

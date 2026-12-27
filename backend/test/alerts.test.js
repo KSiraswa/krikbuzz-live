@@ -85,3 +85,37 @@ test("alerts are scoped to a match, deduplicated by sequence and cleared on revo
     await setImmediate();
     assert.deepEqual(sent, [{ matchId: "demo", version: 8, ...score }]);
 });
+
+test("demo wicket notifications still fire when a tick jumps across deliveries", async () => {
+    const sent = [];
+    let now = 0;
+    const { createDemo } = require("../demo");
+    const { attachLive } = require("../live");
+    const { createRoom } = require("../room");
+    const http = require("node:http");
+    const app = await startFixture(0);
+    try {
+        const room = createRoom(app.prisma);
+        room.demo = createDemo(app.prisma, () => now);
+        await room.demo.ready();
+        const alerts = createAlerts({ vapid, sendPush: (_, data) => sent.push(JSON.parse(data)) });
+        const server = http.createServer();
+        const live = attachLive(server, async () => null, false, room, {}, alerts);
+        let wicketSeq = 0;
+        for (let seq = 1; seq <= 20; seq++) {
+            if (room.demo.ball(seq).wicket) { wicketSeq = seq; break; }
+        }
+        assert.ok(wicketSeq > 2);
+        alerts.register({ sessionId: "s1", sessionExpiresAt: Date.now() + 60000 }, "demo", value, 1);
+        now = 2000;
+        live.advance(); // previous = 2
+        now = 2000 * wicketSeq; // jump straight to wicketSeq + 1
+        live.advance();
+        await setImmediate();
+        assert.equal(sent.length, 1);
+        assert.equal(sent[0].version, wicketSeq);
+        live.close();
+    } finally {
+        await app.close();
+    }
+});

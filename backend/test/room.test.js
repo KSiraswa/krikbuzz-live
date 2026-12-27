@@ -69,8 +69,18 @@ test("authenticated demo contract, stored commentary, questions and admin action
     await call(path + "/ask", fan, { question: " " }, 400);
     const answer = await call(path + "/ask", fan, { question: "What is the score?" });
     assert.match(answer.answer, /Kochi Waves [0-9]+\/[0-9]+/);
-    assert.match((await call(path + "/ask", fan, { question: "Weather in Spain?" })).answer, /Try a suggestion/);
-    assert.match((await call(path + "/ask", fan, { question: "How many sixes did Sachin hit?" })).answer, /Try a suggestion/);
+    assert.equal(answer.status, "answered");
+    assert.equal(answer.source, "local");
+    assert.match((await call(path + "/ask", fan, { question: "How many runs did Arun make?" })).answer, /Arun Nair/);
+    const patel = await call(path + "/ask", fan, { question: "How many runs did Patel make?" });
+    assert.match(patel.answer, /More than one player.*Amar Patel and Ben Patel/);
+    assert.equal(patel.status, "unsupported");
+    const weather = await call(path + "/ask", fan, { question: "Weather in Spain?" });
+    assert.match(weather.answer, /Try a suggestion/);
+    assert.equal(weather.status, "unsupported");
+    const sachin = await call(path + "/ask", fan, { question: "How many sixes did Sachin hit?" });
+    assert.match(sachin.answer, /No matching player.*Try a suggestion/);
+    assert.equal(sachin.status, "unsupported");
 });
 
 test("a failing commentary model cannot break cold score reads or delivery history", async t => {
@@ -282,10 +292,21 @@ test("live fan predictions lock before outcome, auto-settle on match events, and
     }, 201);
     // MATCH_WINNER must lock once 2nd innings begins.
     assert.ok(!(await call(base + "/leaderboard", fan)).challenge.open.some(o => o.target === "MATCH_WINNER"));
+    // Incomplete over (OVER:2:1) when chase finishes mid-over settles as VOID (0 pts).
+    await call(base + "/predictions", fan, { target: "OVER:2:1", pick: "6-10" }, 201);
     score = await call(base + "/score", admin, { version: score.version, type: "BALL", runs: 6 }, 201);
     score = await call(base + "/score", admin, { version: score.version, type: "BALL", runs: 4 }, 201);
     assert.equal(score.state.status, "FINISHED");
     const finalBoard = await call(base + "/leaderboard", fan);
     assert.equal(finalBoard.challenge.entries.find(e => e.target === "MATCH_WINNER").correct, true);
+    assert.equal(finalBoard.challenge.entries.find(e => e.target === "OVER:2:1").points, 0);
     assert.deepEqual(finalBoard.leaderboard, [{ name: "Test fan", points: 3 }]);
+
+    // Undo match-winning ball -> MATCH_WINNER resets to pending and leaderboard drops back to 1 pt.
+    score = await call(base + "/score", admin, { version: score.version, type: "UNDO" }, 201);
+    const undoneBoard = await call(base + "/leaderboard", fan);
+    assert.equal(undoneBoard.challenge.entries.find(e => e.target === "MATCH_WINNER").settledAt, null);
+    assert.deepEqual(undoneBoard.leaderboard, [{ name: "Test fan", points: 1 }]);
+    score = await call(base + "/score", admin, { version: score.version, type: "BALL", runs: 4 }, 201);
+    assert.deepEqual((await call(base + "/leaderboard", fan)).leaderboard, [{ name: "Test fan", points: 3 }]);
 });

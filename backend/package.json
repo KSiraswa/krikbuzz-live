@@ -9,6 +9,7 @@
     "db:status": "node scripts/neon-migrate.js status",
     "db:deploy": "node scripts/neon-migrate.js deploy",
     "admin:first": "node scripts/first-admin.js",
+    "seed:demo": "node scripts/seed-demo.js",
     "start": "node server.js",
     "test": "node --test --test-isolation=none test/*.test.js"
   },

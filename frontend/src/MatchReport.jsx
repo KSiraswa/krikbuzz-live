@@ -110,7 +110,7 @@ function Commentary({ row }) {
   </section>
 }
 
-export default function MatchReport({ state, view }) {
+export default function MatchReport({ state, view, matchId, request }) {
   const [selected, setSelected] = useState(null)
   const row = state.innings.find(inn => inn.number === selected) ?? state.innings.at(-1)
   const team = id => state.teams.find(t => t.id === id)
@@ -130,7 +130,7 @@ export default function MatchReport({ state, view }) {
       </div>
       <div><strong>{row.runs}/{row.wickets}</strong><span>{overs(row.balls)} overs</span></div>
     </div>
-    {view === 'insights' && <MatchAssistant key={row.number} state={state} row={row} />}
+    {view === 'insights' && <MatchAssistant key={row.number} state={state} row={row} matchId={matchId} request={request} />}
     {view === 'commentary' && <Commentary key={row.number} row={row} />}
     {view === 'scorecard' &&
       <Scorecard row={row} team={team(row.battingTeamId)} name={name} finished={!!row.end || state.status === 'FINISHED'} />}

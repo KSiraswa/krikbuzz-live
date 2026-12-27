@@ -66,14 +66,15 @@ zero. See [Express proxy configuration](https://expressjs.com/en/guide/behind-pr
   secret and the appropriate proxy setting as service variables.
 
 Both configurations use `npm run release` and `node backend/production-server.js`.
-Before routing traffic, check migration status (`npm run db:status --prefix backend`),
-apply pending migrations (`npm run db:deploy --prefix backend`), confirm `/api/ready`
+All 7 Prisma migrations (including the additive `20261227090000_match_room` and
+`20261227120000_fan_predictions` migrations for demo, chat, quiz and live
+prediction tables) are applied on the project's Neon database (`silent-tree-89738070`).
+Before routing traffic to any environment, check migration status (`npm run db:status --prefix backend`),
+apply pending migrations if any (`npm run db:deploy --prefix backend`), confirm `/api/ready`
 returns 200 and verify a signed-in match page reports **Connected**. To roll back
 this release, redeploy the last working application revision and leave the
-new tables intact. The additive `20261227090000_match_room` and
-`20261227120000_fan_predictions` migrations create the demo, chat, quiz and
-live prediction tables. Review and apply pending migrations before starting
-the updated server.
+new tables intact. An idempotent demo fixture seed script (`npm run seed:demo --prefix backend`)
+is also available for non-destructive match seeding when approved.
 
 ### Optional environment variables
 
@@ -99,9 +100,9 @@ The core application runs on a single instance with only `DATABASE_URL` and
 Sign in and open **Ask AI** on a live or finished fixture. Pick an innings
 to see a recap and a chart of its latest ten overs. Select a bar to review
 the deliveries, including wides and no-balls. Try these questions, click the
-microphone icon to ask by voice (in supported Chromium browsers), or type
-a player's full name as recorded in the playing XI (for example runs, strike
-rate, boundaries, wickets or economy).
+microphone icon to ask by voice (in supported Chromium browsers), or ask about
+a player using their full name or an unambiguous first name/surname (for
+example runs, strike rate, boundaries, wickets or economy).
 
 - Who scored the most runs?
 - Who took the last wicket?
@@ -115,17 +116,19 @@ refresh the answer. Switching innings clears the question.
 
 The interactive assistant runs locally in the browser by default. A nearest-neighbour
 classifier uses TF-IDF weights for words and word pairs to match English questions
-against labelled examples in `frontend/src/questionModel.js`. The topic selects
-a deterministic calculation in `frontend/src/matchInsights.js`. The app reads the
-same authenticated report as the scorecard and keeps questions in page memory
-(unless the user invokes browser speech recognition or an optional server-side
-`GEMINI_API_KEY` fallback via `/ask`). The UI highlights up to three distinct
-recorded deliveries per innings ranked by local k-NN importance with grounded
-reason badges. The [API guide](backend/README.md) explains the local models.
+and safe cricket paraphrases against labelled examples in `frontend/src/questionModel.js`.
+The topic selects a deterministic calculation in `frontend/src/matchInsights.js` using
+the same authenticated match report as the scorecard. If a question is not matched locally,
+the UI calls `POST /api/matches/:id/ask`, which uses optional server-side `GEMINI_API_KEY`
+fallback when configured. Status badges clearly distinguish **Local stats**, **Gemini fallback**,
+**Grounded answer**, **Unsupported question** and **AI service unavailable**. The UI also
+highlights up to three distinct recorded deliveries per innings ranked by local k-NN importance
+with grounded reason badges. The [API guide](backend/README.md) explains the local models.
 
-The classifier covers a bounded set of cricket topics and player statistics.
-Unsupported topics, external players or out-of-scope time/venue questions are
-declined rather than answered with unrelated statistics. The top bowler is
+The local classifier covers bounded cricket topics and player statistics from the
+selected match. Ambiguous first-name matches prompt you to pick a specific player,
+absent players are declined without falling back to team totals, and unsupported
+topics return clear guidance rather than fabricated scores. The top bowler is
 ranked by wickets credited, excluding run outs. Tied players share the
 lead. The biggest over includes extras and selects the earliest tie.
 

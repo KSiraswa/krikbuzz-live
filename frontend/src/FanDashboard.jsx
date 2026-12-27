@@ -99,6 +99,17 @@ export default function FanDashboard({ user, history, request }) {
     } catch { setStored(false) }
   }
 
+  const loadTeams = useCallback(signal => {
+    if (history) return
+    request('teams', { signal })
+      .then(result => {
+        if (signal?.aborted) return
+        setTeams(result.teams)
+        setTeamError(false)
+      })
+      .catch(() => { if (!signal?.aborted) setTeamError(true) })
+  }, [history, request])
+
   const sync = useCallback(async signal => {
     const sequence = ++latest.current
     try {
@@ -119,11 +130,13 @@ export default function FanDashboard({ user, history, request }) {
   useEffect(() => {
     if (history) return
     const controller = new AbortController()
-    request('teams', { signal: controller.signal })
-      .then(result => setTeams(result.teams))
-      .catch(() => { if (!controller.signal.aborted) setTeamError(true) })
+    loadTeams(controller.signal)
     return () => controller.abort()
-  }, [request, history])
+  }, [history, loadTeams])
+
+  useEffect(() => {
+    if (!history && !failed && matches && teamError) loadTeams()
+  }, [history, failed, matches, teamError, loadTeams])
 
   const follows = m => favourites.includes(m.homeTeamId) || favourites.includes(m.awayTeamId)
   const live = (matches || []).filter(isLive).sort(newest)

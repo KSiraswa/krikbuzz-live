@@ -86,7 +86,12 @@ function Quiz({ path, request, version }) {
   useEffect(() => {
     const controller = new AbortController()
     const load = () => request(path + '/leaderboard', { signal: controller.signal })
-      .then(result => { if (!controller.signal.aborted) setData(result) })
+      .then(result => {
+        if (!controller.signal.aborted) {
+          setData(result)
+          setError('')
+        }
+      })
       .catch(() => { if (!controller.signal.aborted) setError('Could not refresh the quiz.') })
     load()
     const timer = setInterval(load, 15000)

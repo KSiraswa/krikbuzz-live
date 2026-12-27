@@ -33,10 +33,27 @@ self.addEventListener('push', event => {
   if (!/^(demo|[a-f0-9-]{36})$/i.test(matchId) || ![version, runs, wickets].every(Number.isInteger)) return
   event.waitUntil(self.registration.showNotification('Wicket! ' + runs + '/' + wickets, {
     body: (matchId === 'demo' ? 'Demo match' : 'Krikbuzz Live') + ' · Open the scorecard',
-    icon: '/ball.svg', tag: matchId + '-' + version, data: { matchId },
+    icon: '/icon-192.png', badge: '/icon-192.png', tag: matchId + '-' + version, data: { matchId },
   }))
 })
 self.addEventListener('notificationclick', event => {
   event.notification.close()
-  event.waitUntil(self.clients.openWindow('/matches/' + event.notification.data.matchId + '/scorecard'))
+  const matchId = event.notification.data?.matchId
+  if (!/^(demo|[a-f0-9-]{36})$/i.test(matchId || '')) return
+  const target = '/matches/' + matchId + '/scorecard'
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    const sameOrigin = windows.filter(client => new URL(client.url).origin === self.location.origin)
+    const active = sameOrigin.find(client => {
+      const path = new URL(client.url).pathname
+      return !path.startsWith('/login') && !path.startsWith('/signup')
+    }) || sameOrigin[0]
+    if (active) {
+      if ('navigate' in active) {
+        try { await active.navigate(target) } catch { /* Focus current window if navigation is disallowed. */ }
+      }
+      return active.focus()
+    }
+    return self.clients.openWindow(target)
+  })())
 })

@@ -224,7 +224,7 @@ The demo is included in the unfiltered fixture list. After login, open
 | --- | --- |
 | GET /api/matches/:id/balls?since=0 | Exclusive integer cursor. Returns `balls`, `latest` and `hasMore`. Use the last ball's `seq` to fetch the next 500. |
 | POST /api/matches/demo/simulate | Admin only. Send `{}` to advance the recording one delivery. Returns `ball`. Real fixtures remain manually scored. |
-| POST /api/matches/:id/ask | Send `{"question":"Who is the top scorer?","innings":1}`. Innings defaults to the latest. Returns `answer` and `version`. |
+| POST /api/matches/:id/ask | Send `{"question":"Who is the top scorer?","innings":1}`. Innings defaults to the latest. Returns `answer`, `innings`, `version`, `status` and `source` (`local`, `gemini` or `none`). |
 | GET /api/matches/:id/chat | Returns the latest 50 messages, oldest first. |
 | POST /api/matches/:id/chat | Send `{"text":"Great shot!"}` with up to 280 characters. Returns 201 and `message`. Moderation rejects abuse with 422. More than five accepted posts per account in ten seconds returns 429. |
 | GET /api/matches/:id/leaderboard | Returns combined Fan points in `leaderboard`, current `quiz` and open/recent live `challenge` predictions. |
@@ -235,8 +235,9 @@ The demo is included in the unfiltered fixture list. After login, open
 One quiz round lasts 15 score revisions. Each question gives a hypothetical
 cricket rule scenario (1 point). Live predictions cover upcoming overs
 (`0–5`, `6–10`, `11+` runs, 1 point) and match winners before the chase starts
-(2 points), settled automatically from recorded match events. All points are
-non-transferable with no stake, purchase, payout or redemption.
+(2 points), settled automatically from recorded match events; if an innings ends
+before a predicted over finishes, that over prediction is marked `VOID` (0 points).
+All points are non-transferable with no stake, purchase, payout or redemption.
 
 ### Delivery stream
 
@@ -275,13 +276,15 @@ server instances (`TRUST_PROXY_HOPS=1` behind Render/Railway proxies).
 
 ### AI usage and limitations
 
-The server and browser share the question classifier and statistics code.
-It declines weak intent matches and unsupported queries (including absent
-players) and answers supported topics using the selected report. Browser
-questions stay local unless a separate API client calls `/ask` (or optional
-`GEMINI_API_KEY` is configured on `/ask`). In `language.js`, a small
-nearest-example classifier selects a commentary emphasis, and context-aware
-templates insert only recorded numbers. Scoring writes never wait on a remote
-inference service. A small multinomial naive Bayes model and blocked-term
-patterns moderate chat before storage. All core features work without any
-third-party AI provider key.
+The server and browser share the question classifier (`questionModel.js`) and
+deterministic statistics code (`matchInsights.js`), handling full names,
+unambiguous first-name/surname queries, ambiguity prompts and absent-player
+declines without falling back to team totals. Browser questions evaluate locally
+first; only unclassified questions are sent to `POST /api/matches/:id/ask`,
+which invokes optional `GEMINI_API_KEY` fallback when configured and otherwise
+returns structured `unsupported` or `gemini_unavailable` metadata without
+fabricating statistics. In `language.js`, a small nearest-example classifier selects
+a commentary emphasis, and context-aware templates insert only recorded numbers.
+Scoring writes never wait on a remote inference service. A small multinomial naive
+Bayes model and blocked-term patterns moderate chat before storage. All core
+features work without any third-party AI provider key.

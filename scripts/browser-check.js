@@ -109,6 +109,27 @@ async function run() {
         step = "checking WebSocket notifications";
         assert.ok(notices >= 2);
 
+        step = "checking Ask AI status badges and fallback states";
+        await page.getByLabel("Match question").fill("How many sixes did Sachin hit?");
+        await page.getByLabel("Ask question").click();
+        await page.locator(".answer-badge.unsupported", { hasText: "Unsupported question" }).waitFor();
+        await page.locator(".assistant-answer p", { hasText: /No matching player/ }).waitFor();
+        await page.route("**/api/matches/*/ask", route => route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ answer: "Both openers are starting out cleanly.", innings: 1, version: 1, status: "answered", source: "gemini" }),
+        }));
+        await page.getByLabel("Match question").fill("Compare both openers");
+        await page.getByLabel("Ask question").click();
+        await page.locator(".answer-badge.answered", { hasText: "Gemini fallback" }).waitFor();
+        await page.locator(".assistant-answer p", { hasText: /Both openers/ }).waitFor();
+        await page.unroute("**/api/matches/*/ask");
+        await page.route("**/api/matches/*/ask", route => route.abort());
+        await page.getByLabel("Match question").fill("Compare both teams overall");
+        await page.getByLabel("Ask question").click();
+        await page.locator(".answer-badge.unavailable", { hasText: "AI service unavailable" }).waitFor();
+        await page.unroute("**/api/matches/*/ask");
+
         step = "testing voice transcript and microphone denial with a browser test double";
         await page.addInitScript(() => {
             window.SpeechRecognition = class {

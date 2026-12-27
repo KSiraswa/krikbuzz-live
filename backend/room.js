@@ -4,7 +4,7 @@ const { createDemo } = require("./demo");
 const { abusive } = require("./language");
 const { addQuiz } = require("./quiz");
 const { subscription } = require("./alerts");
-const { askWithFallback } = require("./gemini");
+const { resolveWithFallback } = require("./gemini");
 
 function cursor(value = "0") {
     requireValue(typeof value === "string" && /^\d{1,10}$/.test(value) && Number(value) <= 2147483647, "Invalid sequence.");
@@ -19,18 +19,20 @@ function createRoom(prisma, gemini = null) {
         await prisma.match.findUniqueOrThrow({ where: { id: matchId }, select: { id: true } });
         return matchId;
     }
-    const report = key => key === "demo" ? demo.score(true) : matchReport(prisma, id(key));
+    const fetchReport = key => key === "demo" ? demo.score(true) : matchReport(prisma, id(key));
     // Share a read across viewers of one revision. A commit invalidates even
     // an in-flight read so a later drain cannot return a stale version.
     const reads = new Map();
     function sharedReport(key) {
-        if (!reads.has(key)) {
-            const pending = report(key).finally(() => {
-                if (reads.get(key) === pending) reads.delete(key);
+        if (key === "demo") return demo.score(true);
+        const matchId = id(key);
+        if (!reads.has(matchId)) {
+            const pending = fetchReport(matchId).finally(() => {
+                if (reads.get(matchId) === pending) reads.delete(matchId);
             });
-            reads.set(key, pending);
+            reads.set(matchId, pending);
         }
-        return reads.get(key);
+        return reads.get(matchId);
     }
 
     async function history(key, since, limit = 500) {
@@ -49,7 +51,7 @@ function createRoom(prisma, gemini = null) {
             })));
         return { balls: events.slice(0, limit), latest: version, hasMore: events.length > limit };
     }
-    return { demo, check, report, history, gemini, invalidate: matchId => reads.delete(matchId) };
+    return { demo, check, report: sharedReport, sharedReport, history, gemini, invalidate: matchId => reads.delete(matchId) };
 }
 
 function field(body, key, length) {
@@ -99,17 +101,17 @@ function addRoomRoutes(router, prisma, room, admin) {
     router.post(base + "/ask", async (req, res) => {
         const question = field(req.body, "question", 180);
         const { state, version } = await room.report(req.params.id);
-        if (!state) return res.json({ answer: "No deliveries have been recorded.", version });
+        if (!state) return res.json({ answer: "No deliveries have been recorded.", version, status: "answered", source: "local" });
         const row = req.body.innings === undefined ? state.innings.at(-1)
             : state.innings.find(i => i.number === req.body.innings);
         requireValue(row, "Unknown innings.");
         const { analyse } = await import("../frontend/src/matchInsights.js");
-        const localAnswer = analyse(state, row).answer(question);
+        const local = analyse(state, row).explain(question);
         const fallbackText = "I couldn’t match that question. Try a suggestion or enter a player’s full name.";
-        const answer = localAnswer.startsWith("No matching player") || localAnswer.startsWith("More than one player")
-            ? localAnswer
-            : await askWithFallback(room.gemini, { question, state, row, localAnswer, fallbackText });
-        res.json({ answer, innings: row.number, version });
+        const { answer, status, source } = await resolveWithFallback(room.gemini, {
+            question, state, row, localAnswer: local.text, localKind: local.kind, fallbackText,
+        });
+        res.json({ answer, innings: row.number, version, status, source });
     });
     router.get(base + "/chat", async (req, res) => {
         const matchId = await room.check(req.params.id);

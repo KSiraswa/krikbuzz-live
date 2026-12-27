@@ -39,22 +39,75 @@ function OverChart({ totals }) {
   </section>
 }
 
-export default function MatchAssistant({ state, row }) {
+export default function MatchAssistant({ state, row, matchId, request }) {
   const [input, setInput] = useState('')
   const [question, setQuestion] = useState('')
+  const [remote, setRemote] = useState(null)
+  const [asking, setAsking] = useState(false)
   const insights = useMemo(() => analyse(state, row), [state, row])
   const microphone = useRef(null)
+  const pendingAsk = useRef(null)
+  const askSeq = useRef(0)
   const [listening, setListening] = useState(false)
   const [speechError, setSpeechError] = useState('')
   useEffect(() => () => {
     const current = microphone.current
     microphone.current = null
     current?.abort()
+    pendingAsk.current?.abort()
   }, [])
 
+  function resetQuestion() {
+    askSeq.current++
+    pendingAsk.current?.abort()
+    pendingAsk.current = null
+    setAsking(false)
+    setRemote(null)
+    setQuestion('')
+  }
+
   function ask(text) {
-    setQuestion(text.trim())
+    const clean = text.trim()
+    if (!clean) return
+    askSeq.current++
+    const seq = askSeq.current
+    pendingAsk.current?.abort()
+    pendingAsk.current = null
+    setQuestion(clean)
     setInput('')
+    setRemote(null)
+    const local = insights.explain(clean)
+    if (local.kind !== 'unclassified' || !request || !matchId) {
+      setAsking(false)
+      return
+    }
+    const controller = new AbortController()
+    pendingAsk.current = controller
+    setAsking(true)
+    request('matches/' + matchId + '/ask', {
+      method: 'POST',
+      signal: controller.signal,
+      body: JSON.stringify({ question: clean, innings: row.number }),
+    }).then(data => {
+      if (controller.signal.aborted || askSeq.current !== seq) return
+      setRemote({
+        text: data.answer,
+        status: data.status || (data.answer?.includes('Try a suggestion') ? 'unsupported' : 'answered'),
+        source: data.source || 'local',
+      })
+    }).catch(err => {
+      if (controller.signal.aborted || askSeq.current !== seq) return
+      setRemote({
+        text: err.status ? err.message : 'The AI service could not be reached right now. Try a suggested cricket question or a player’s full name.',
+        status: 'unavailable',
+        source: 'local',
+      })
+    }).finally(() => {
+      if (askSeq.current === seq) {
+        pendingAsk.current = null
+        setAsking(false)
+      }
+    })
   }
 
   function listen() {
@@ -107,12 +160,33 @@ export default function MatchAssistant({ state, row }) {
           <button key={prompt} type="button" aria-pressed={question === prompt}
             onClick={() => ask(prompt)}>{prompt}</button>)}
       </div>
-      <div className="assistant-answer" aria-live="polite" aria-atomic="true">
-        <strong>{question || 'Innings recap'}</strong>
-        <p>{question ? insights.answer(question) : insights.recap}</p>
-        {question && <button onClick={() => setQuestion('')}>Back to recap</button>}
-      </div>
-      <small>The local model matches English questions to scorecard stats. Answers update with play.</small>
+      {(() => {
+        const local = question ? insights.explain(question) : null
+        const resolved = !question ? { text: insights.recap, badge: 'Grounded recap', status: 'answered' }
+          : local.kind !== 'unclassified' ? {
+            text: local.text,
+            status: local.kind === 'matched' ? 'answered' : 'unsupported',
+            badge: local.kind === 'matched' ? 'Local stats' : 'Unsupported question',
+          }
+          : asking ? { text: 'Checking match details…', status: 'loading', badge: 'Checking' }
+          : remote ? {
+            text: remote.text,
+            status: remote.status,
+            badge: remote.status === 'unavailable' ? 'AI service unavailable'
+              : remote.status === 'unsupported' ? 'Unsupported question'
+              : remote.source === 'gemini' ? 'Gemini fallback' : 'Grounded answer',
+          }
+          : { text: local.text, status: 'unsupported', badge: 'Unsupported question' }
+        return <div className={'assistant-answer ' + resolved.status} aria-live="polite" aria-atomic="true">
+          <div className="assistant-head">
+            <strong>{question || 'Innings recap'}</strong>
+            <span className={'answer-badge ' + resolved.status}>{resolved.badge}</span>
+          </div>
+          <p>{resolved.text}</p>
+          {question && <button onClick={resetQuestion}>Back to recap</button>}
+        </div>
+      })()}
+      <small>Local AI matches English questions to scorecard stats first; unmatched match questions check the optional server assistant when available.</small>
       {insights.highlights.length > 0 && <div className="over-review highlights">
         <strong>Innings highlights</strong>
         <ol>{insights.highlights.map(ball => <li key={ball.version}>

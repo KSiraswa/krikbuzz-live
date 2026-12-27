@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { askWithFallback, compactReport } = require("../gemini");
+const { askWithFallback, resolveWithFallback, compactReport } = require("../gemini");
 
 const state = {
     format: "T20",
@@ -78,4 +78,41 @@ test("falls back cleanly on absent key, HTTP errors, timeouts, and UNSUPPORTED",
         const result = await askWithFallback({ apiKey: "k", fetchImpl }, { question: "Q", state, row, localAnswer: fallbackText, fallbackText });
         assert.equal(result, fallbackText);
     }
+});
+
+test("resolveWithFallback distinguishes answered, unsupported and unavailable outcomes", async () => {
+    const localMatched = await resolveWithFallback(
+        { apiKey: "k" },
+        { question: "Score", state, row, localAnswer: "Kites 18/1", localKind: "matched", fallbackText }
+    );
+    assert.deepEqual(localMatched, { answer: "Kites 18/1", status: "answered", source: "local" });
+
+    const absentPlayer = await resolveWithFallback(
+        { apiKey: "k", fetchImpl: async () => { throw new Error("must not call"); } },
+        { question: "Sachin", state, row, localAnswer: "No matching player in these teams.", localKind: "absent_player", fallbackText }
+    );
+    assert.deepEqual(absentPlayer, { answer: "No matching player in these teams.", status: "unsupported", source: "local" });
+
+    const noKey = await resolveWithFallback(
+        {},
+        { question: "Compare", state, row, localAnswer: fallbackText, localKind: "unclassified", fallbackText }
+    );
+    assert.deepEqual(noKey, { answer: fallbackText, status: "unsupported", source: "local" });
+
+    const geminiOut = await resolveWithFallback(
+        {
+            apiKey: "k",
+            fetchImpl: async () => ({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: "UNSUPPORTED" }] } }] }) }),
+        },
+        { question: "Weather?", state, row, localAnswer: fallbackText, localKind: "unclassified", fallbackText }
+    );
+    assert.deepEqual(geminiOut, { answer: fallbackText, status: "unsupported", source: "gemini" });
+
+    const geminiDown = await resolveWithFallback(
+        { apiKey: "k", fetchImpl: async () => ({ ok: false, status: 503 }) },
+        { question: "Compare openers", state, row, localAnswer: fallbackText, localKind: "unclassified", fallbackText }
+    );
+    assert.equal(geminiDown.status, "unavailable");
+    assert.equal(geminiDown.source, "gemini");
+    assert.match(geminiDown.answer, /temporarily unavailable/);
 });

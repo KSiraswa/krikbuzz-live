@@ -24,8 +24,8 @@ flowchart LR
 
 | Layer | Key Files | Responsibilities |
 | --- | --- | --- |
-| **Frontend SPA** | `frontend/src/AuthApp.jsx`, `Cricket.jsx`, `FanDashboard.jsx`, `LiveScore.jsx`, `FanRoom.jsx`, `MatchReport.jsx`, `MatchAssistant.jsx` | Role-aware UI routes (`/`, `/history`, `/teams`, `/players`, `/matches`, `/admin`, `/matches/:id/live\|scorecard\|commentary\|insights`), optimistic UI states, live WS sync + polling fallback, offline scorecard recovery (`offline.js`). |
-| **PWA & Offline** | `frontend/sw.js`, `frontend/vite.config.js`, `frontend/public/manifest.webmanifest` | Fingerprinted public shell caching (`/` and `/assets/*`, never `/api/*`), push notification display, tab-scoped sanitized scorecard snapshots in `sessionStorage`. |
+| **Frontend SPA** | `frontend/src/AuthApp.jsx`, `Cricket.jsx`, `FanDashboard.jsx`, `LiveScore.jsx`, `FanRoom.jsx`, `MatchReport.jsx`, `MatchAssistant.jsx` | Role-aware UI routes (`/`, `/history`, `/teams`, `/players`, `/matches`, `/admin`, `/matches/:id/live\|scorecard\|commentary\|insights`), optimistic UI states, live WS sync + polling fallback, offline scorecard recovery (`offline.js`), local AI + `/ask` fallback integration. |
+| **PWA & Offline** | `frontend/sw.js`, `frontend/vite.config.js`, `frontend/public/manifest.webmanifest` | Fingerprinted public shell caching (`/` and `/assets/*`, never `/api/*`), push notifications using `/icon-192.png`, `notificationclick` focusing/navigating existing same-origin authenticated tabs before opening a new window, and tab-scoped sanitized scorecard snapshots in `sessionStorage`. |
 | **Express Server** | `backend/server.js`, `backend/app.js`, `backend/production.js` | Single-port HTTP + WebSocket server, CSP & security headers, trusted-proxy handling (`TRUST_PROXY_HOPS`), `/api/health` liveness, cached `/api/ready` DB readiness probe. |
 | **Authentication** | `backend/auth.js` | Email normalization, bcrypt cost-12 password hashing, HS256 JWTs (`1h`), PostgreSQL-backed revocable `AuthSession` checks on every protected HTTP/WS request, `FAN`/`ADMIN` role separation. |
 | **Cricket Scoring** | `backend/cricket.js`, `backend/match-setup.js`, `backend/scoring.js`, `backend/score-routes.js`, `backend/match-reports.js` | Versioned setup revisions, Serializable transaction scoring with optimistic locking (`409` conflict), T10/T20/ODI/Test rules, free hits, run-out crossing, declarations, follow-on, snapshot `UNDO`, report projections. |
@@ -44,8 +44,8 @@ flowchart LR
 ## 4. AI/ML Pipeline & Fault Isolation
 
 - **Zero-dependency core:** All commentary emphasis (`backend/language.js`), chat moderation (`backend/language.js`), question intent classification (`frontend/src/questionModel.js`), and highlight ranking/statistics (`frontend/src/matchInsights.js`) run deterministically in-process without external APIs.
-- **Scoring independence:** `POST /api/matches/:id/score` commits `ScoreEvent` rows without calling AI commentary. Report generation catches commentary errors and falls back to `describe()`, while `demo.js` builds commentary lazily on report/ball reads.
-- **Optional Gemini fallback (`backend/gemini.js`):** Only invoked by `POST /api/matches/:id/ask` when `GEMINI_API_KEY` is present and local classification does not match. Enforces a `3.5s` timeout, passes only compact non-sensitive scorecard JSON, and falls back cleanly on timeout, error, or `UNSUPPORTED`.
+- **Scoring & report independence:** `POST /api/matches/:id/score` commits `ScoreEvent` rows without calling AI commentary, and `room.sharedReport(matchId)` deduplicates concurrent report builds. Report generation catches commentary errors and falls back to `describe()`, while `demo.js` builds commentary lazily on report/ball reads.
+- **Optional Gemini fallback (`backend/gemini.js` & `frontend/src/MatchAssistant.jsx`):** `MatchAssistant` runs `insights.explain()` locally first and only forwards `unclassified` queries to `POST /api/matches/:id/ask`. On the backend, `resolveWithFallback()` uses `GEMINI_API_KEY` when configured (`3.5s` timeout), passes compact non-sensitive scorecard JSON, and returns structured `{ answer, status, source }` states (`matched`, `gemini`, `gemini_unavailable`, `unsupported`) so the UI never fabricates statistics or masks unavailable AI keys.
 
 ## 5. Security Boundaries
 

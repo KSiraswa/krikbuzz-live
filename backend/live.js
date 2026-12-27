@@ -81,8 +81,11 @@ function attachLive(server, verifySession, sameOrigin, room, config, alerts) {
     function tick() {
         const version = room.demo.version();
         if (version > previous && alerts.watching("demo")) {
-            const ball = room.demo.ball(version);
-            if (ball.wicket) alerts.notify("demo", version, ball);
+            const start = previous > 0 ? Math.max(previous + 1, version - 20) : version;
+            for (let seq = start; seq <= version; seq++) {
+                const ball = room.demo.ball(seq);
+                if (ball.wicket) alerts.notify("demo", seq, ball);
+            }
         }
         previous = version;
         for (const socket of sockets.clients) {

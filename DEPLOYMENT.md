@@ -30,25 +30,28 @@
 
 ## 3. Neon Database Migration & Backup Verification
 
-1. Before applying migrations, check Neon Console backups / Point-in-Time Restore (branch restore) on your Neon project (`silent-tree-89738070` / branch `br-super-sky-bsgw4yxg`).
-2. Review the additive migration SQL (`backend/prisma/migrations/20261227120000_fan_predictions/migration.sql`). It only creates `"Prediction"` and its two indexes.
-3. Apply pending migrations from `backend/` (requires explicit deployment approval on production DB):
+1. Before database operations, check Neon Console backups / Point-in-Time Restore (branch restore) on your Neon project (`silent-tree-89738070` / branch `br-super-sky-bsgw4yxg`).
+2. All 7 Prisma migrations (through `20261227120000_fan_predictions`, which creates `"Prediction"` and its two indexes) are already applied on `neondb` (`silent-tree-89738070`).
+3. Verify schema readiness (or apply migrations on a brand-new database) from `backend/`:
    ```sh
-   npm run db:deploy --prefix backend
    npm run db:status --prefix backend
    npm run db:check --prefix backend
    ```
-   Confirm all 7 migrations are applied and `db:status` reports up to date.
+   Run `npm run db:deploy --prefix backend` only when setting up an unmigrated database or deploying a new reviewed migration.
 
 ## 4. Deployment & Post-Deploy Verification Steps
 
 1. Ensure local fixes are committed and pushed to `KSiraswa/krikbuzz-live` on `main`.
-2. Connect the GitHub repository (`main` branch, root directory `/`) in Railway or Render.
-3. Configure the required (and any optional) environment variables above.
+2. Connect the GitHub repository (`main` branch, root directory `/`) in Railway or Render (`railway.json` / `render.yaml` already configure `npm run release`, `node backend/production-server.js`, and `/api/ready`).
+3. Configure the required environment variables (`NODE_ENV=production`, `DATABASE_URL`, `JWT_SECRET`, `TRUST_PROXY_HOPS`). Optionally add `GEMINI_API_KEY` for fallback Q&A or `VAPID_SUBJECT`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` for Web Push wicket alerts. Deploy as a single backend instance initially; leave `REDIS_URL` unset unless provisioning a real Redis service (real multi-instance Redis remains unverified locally without a live Redis server).
 4. Trigger deploy and wait for `/api/ready` to return `200 {"status":"ready"}`.
 5. Register your initial account in the deployed UI, then promote the first Admin from a trusted local terminal pointing at the Neon `DATABASE_URL` (only works while 0 Admins exist):
    ```sh
    npm run admin:first --prefix backend
+   ```
+6. After explicit approval for seeding demo fixtures in production, run the idempotent demo seed script:
+   ```sh
+   npm run seed:demo --prefix backend
    ```
 6. Verify over the live public `https://` URL:
    - `GET /api/health` (`200`) and `GET /api/ready` (`200`).

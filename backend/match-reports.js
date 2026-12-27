@@ -145,12 +145,13 @@ async function matchCentre(prisma) {
         ORDER BY m."startsAt", m.id`;
 }
 
-function addReportRoutes(router, prisma) {
+function addReportRoutes(router, prisma, room) {
     router.get("/match-centre", async (req, res) => {
         res.json({ matches: await matchCentre(prisma) });
     });
     router.get("/matches/:id/report", async (req, res) => {
-        res.json(await matchReport(prisma, id(req.params.id)));
+        const matchId = id(req.params.id);
+        res.json(await (room ? room.sharedReport(matchId) : matchReport(prisma, matchId)));
     });
 }
 
