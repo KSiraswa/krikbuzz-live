@@ -23,7 +23,7 @@ All P1 fixes and approved P2 improvements have been implemented and verified loc
 - **Missed demo wicket ticks (`backend/live.js`):** `tick()` iterates over missed demo deliveries between prior and current versions (bounded at 20 balls) so wicket push alerts fire reliably.
 - **Report deduplication (`backend/room.js`, `match-reports.js`, `score-routes.js`):** `room.sharedReport()` coalesces concurrent in-flight report computations and invalidates cleanly on score/undo commits.
 - **Partial-over & UNDO prediction consistency (`backend/quiz.js`):** `overBracket()` returns `"VOID"` when an innings ends before the predicted over finishes; `settlePredictions()` coalesces concurrent requests via `WeakMap` and performs grouped updates inside `$transaction`.
-- **Network recovery:** Auto-retries and stale error state clearing verified on dashboard/fan room reloads.
+- **Network & CLI Transaction Resilience:** `first-admin.js` and `seed-demo.js` set explicit `maxWait: 15000` on `Serializable` transactions so cold Neon `-pooler` starts do not fail at Prisma's `2000 ms` default `maxWait` (`P2028`), while `formatSetupError()` reports safe error codes (`P2028`/`P2034`/`P1001`) without leaking database URLs. Auto-retries and stale error state clearing are verified on dashboard/fan room reloads.
 
 ---
 
@@ -38,7 +38,7 @@ Previously identified documentation mismatches have been corrected across all ma
 | **Offline Scorecard Cache** | Tab-scoped non-PII JSON in **`sessionStorage`** (`frontend/src/offline.js`), **not** `localStorage`. |
 | **Security Headers** | Custom Express middleware in **`backend/production.js`** (`CSP`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`), **not** `helmet`. |
 | **Pub/Sub Relay Client** | Optional **`ioredis`** client (`backend/relay.js`), **not** `@upstash/redis`. |
-| **Demo Seed Data (`seed:demo`)** | `backend/scripts/seed-demo.js` tested against PGlite (`seed.test.js`); Neon read-only check confirms `1` Fan user, `0` Admins, `0` Teams, `0` Matches, `1` DemoStream (not seeded yet pending authorization). |
+| **Demo Seed Data (`seed:demo`)** | `backend/scripts/seed-demo.js` tested against PGlite (`seed.test.js`); live Neon check (`db:check` OK, `db:status` 7/7) confirms `5` Fan users (`1` non-test registered user + `4` QA verification accounts), `0` Admins, `0` Teams, `0` Matches (not seeded yet pending authorization). |
 | **Optional Gemini Key** | `GEMINI_API_KEY` not configured in local `.env`; mock fallback tests pass (`gemini.test.js`), **live Gemini API unverified without key**. |
 | **Optional VAPID Web Push** | Local VAPID keypair generated safely into git-ignored `backend/.env` (never committed or printed); mock subscription tests pass (`alerts.test.js`), **live HTTPS browser delivery unverified pending public deploy**. |
 | **Optional Redis Relay** | `REDIS_URL` unset; deploy single-instance initially; **real multi-instance Redis unverified live**. |
@@ -51,8 +51,8 @@ All checks below ran after source code changes:
 
 | Check | Command | Observed Result |
 | --- | --- | --- |
-| **Production Build** | `npm run build` | Exit `0` — Prisma Client generated; Vite built `frontend/dist` (`925ms`). |
-| **Full Automated Suite** | `npm test` | Exit `0` — **65/65 passed** (`0` ESLint errors, `9/9` frontend unit, `52/52` backend tests on PGlite, `4/4` release tests). |
+| **Production Build** | `npm run build` | Exit `0` — Prisma Client generated; Vite built `frontend/dist`. |
+| **Full Automated Suite** | `npm test` | Exit `0` — **68/68 passed** (`0` ESLint errors, `9/9` frontend unit, `55/55` backend tests on PGlite, `4/4` release tests). |
 | **Browser Check** | `npm run test:browser` | Exit `0` — Passed at desktop (`1280×900`) and mobile (`390×844`) viewports against compiled production server. |
 | **Dependency Audit** | `npm audit` (`.`, `backend`, `frontend`) | Exit `0` — **0 vulnerabilities** reported across all three workspaces. |
 | **Extra Security & API Probe** | `node dist/audit/extra.cjs` | Exit `0` (`EXTRA=0`) — Auth 401/403, WS bad token `1008`, chat rate limit (`429`), NB moderation (`422`), absent/single-token AI Q&A, 131 demo balls (`0` failures). |
@@ -71,7 +71,7 @@ All checks below ran after source code changes:
 - Production `GET /api/teams`, `/players`, `/matches` currently show `0` custom teams/players/fixtures (`demo` only); optional `VAPID_*` (`alerts.hasPublicKey: false`) and `GEMINI_API_KEY` are unset on Railway.
 
 ### Remaining External / Manual Gates
-1. **Local `.env` Connection String & First Admin Promotion:** Line 2 of local `backend/.env` currently contains `DATABASE_URL=""` (empty quotes), so local CLI `db:check` / `db:status` fail even though Railway `/api/ready` succeeds. Restore your Neon URL in `backend/.env`, verify `npm run db:status --prefix backend` + `npm run db:check --prefix backend`, register your Admin email on the live site, and promote via `npm run admin:first --prefix backend`.
+1. **First Admin Promotion:** Local Neon connectivity (`db:check` & `db:status` `7/7`), permissions (`neondb_owner` `SELECT`/`UPDATE`), enum (`USER`/`ADMIN`), and `first-admin.js` cold-Neon `maxWait: 15000` fix are all verified (`0` Admins, `1` non-test registered account present). Run interactively: `npm run admin:first --prefix backend`.
 2. **Production Neon Demo Seed Approval:** Approve running `npm run seed:demo --prefix backend` against Neon if you want `Emerald Strikers` vs `Crimson Royals` seeded into production.
 3. **Controlled Hosted Load-Test Approval:** Run `node scripts/hosted-load-check.js https://krikbuzz-live-production-55d0c841.up.railway.app` once authorized.
 4. **Final Competition Submission:** Explicit user confirmation before submitting.

@@ -24,7 +24,7 @@ This guide provides **three presentation timings** (5 minutes, 10 minutes, and 1
   - Scoring commits (`POST /api/matches/:id/score`) never wait on AI. Commentary is template-based (**not** generative LLM prose), and AI errors fall back cleanly to `describe()`.
   - Security: `bcryptjs`, revocable `AuthSession` JWTs, role separation (`FAN` vs `ADMIN`), rate limits, custom security headers in `backend/production.js`, and no PII sent to offline storage or Gemini.
 - **4:30–5:00 | Performance, Limitations & Future Scope:**
-  - `65/65` automated tests passing (`9/9` frontend, `52/52` backend, `4/4` release), `0` npm audit vulnerabilities, `500/500` local WS deliveries across 50 concurrent clients (`p95 111 ms`).
+  - `68/68` automated tests passing (`9/9` frontend, `55/55` backend, `4/4` release), `0` npm audit vulnerabilities, `500/500` local WS deliveries across 50 concurrent clients (`p95 111 ms`).
   - Limitations: single-instance deployment initially (live Redis unverified without managed Redis), optional Gemini key unset locally, template-based commentary, Chromium-dependent Web Speech API.
 
 ---
@@ -48,7 +48,7 @@ This guide provides **three presentation timings** (5 minutes, 10 minutes, and 1
 - **6:45–8:45 | Live Demo Sequence:**
   - Walk through Admin Manual Scoring + UNDO (`/matches/<fixtureId>/live`), Demo Live Stream + Chat + Predictions + Leaderboard (`/matches/demo/live`), Ask AI + Voice + Highlights (`/matches/demo/insights`), and Offline Scorecard reload recovery.
 - **8:45–10:00 | Verification, Security, Scalability & Roadmap:**
-  - Share local benchmarks (`65/65` tests, `50` WS users, `500/500` deliveries, `0` errors), honest status on optional integrations (`GEMINI_API_KEY`, Web Push HTTPS delivery, live Redis), and future roadmap.
+  - Share local benchmarks (`68/68` tests, `50` WS users, `500/500` deliveries, `0` errors), honest status on optional integrations (`GEMINI_API_KEY`, Web Push HTTPS delivery, live Redis), and future roadmap.
 
 ---
 
@@ -125,7 +125,7 @@ Let's trace all 9 components cleanly for judges:
 
 #### 7. Live Demonstration, Security, Performance & Wrap-up (13:30–20:00)
 - Run the exact sequence in **Section 2** below.
-- Review **Security** (JWT `AuthSession` revocation, RBAC, `express-rate-limit`, `TRUST_PROXY_HOPS`, custom headers in `backend/production.js`), **Scalability** (single instance now, optional `ioredis` relay prepared), **Performance** (`65/65` tests, `50` WS users / `500/500` events / `0` lost / `113 ms` max local latency), **Limitations**, and **Future Scope** (Sections 3–4).
+- Review **Security** (JWT `AuthSession` revocation, RBAC, `express-rate-limit`, `TRUST_PROXY_HOPS`, custom headers in `backend/production.js`), **Scalability** (single instance now, optional `ioredis` relay prepared), **Performance** (`68/68` tests, `50` WS users / `500/500` events / `0` lost / `113 ms` max local latency), **Limitations**, and **Future Scope** (Sections 3–4).
 
 ---
 
@@ -177,7 +177,7 @@ If public hosting or internet connectivity fails during judging:
 
 ### Verified Local Performance Results
 - **Public Application URL:** `https://krikbuzz-live-production-55d0c841.up.railway.app`
-- **Automated Local Suite (`npm test`):** **65/65 passed** (`9/9` frontend unit, `52/52` backend integration/unit against `@electric-sql/pglite`, `4/4` production release tests) + **ESLint 0 errors**.
+- **Automated Local Suite (`npm test`):** **68/68 passed** (`9/9` frontend unit, `55/55` backend integration/unit against `@electric-sql/pglite`, `4/4` production release tests) + **ESLint 0 errors**.
 - **Production Browser Verification (`npm run test:browser`):** Passed at desktop (`1280×900`) and mobile (`390×844`) widths; zero uncaught errors.
 - **Dependency Security (`npm audit`):** `0` vulnerabilities across root, `backend/`, and `frontend/`.
 - **Local Supplemental Audit Probes (`dist/audit/*.cjs`):** All 5 probes exited `0`:

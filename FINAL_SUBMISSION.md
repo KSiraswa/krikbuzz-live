@@ -63,7 +63,7 @@ Detailed diagrams and component responsibilities are documented in [`ARCHITECTUR
 | Suite / Probe | Scope & Result |
 | --- | --- |
 | **Build (`npm run build`)** | Exit `0` — Prisma Client generated + Vite production bundle + `sw.js` |
-| **Unit & Integration (`npm test`)** | **65/65 passed** (`ESLint 0 errors`, `9/9` frontend, `52/52` backend on PGlite, `4/4` production release tests) |
+| **Unit & Integration (`npm test`)** | **68/68 passed** (`ESLint 0 errors`, `9/9` frontend, `55/55` backend on PGlite, `4/4` production release tests) |
 | **Browser Verification (`npm run test:browser`)** | Passed desktop (`1280×900`) and mobile (`390×844`) responsive checks against production server |
 | **Security Vulnerability Audit (`npm audit`)** | `0` vulnerabilities across root, `backend/`, and `frontend/` |
 | **Supplemental Audit (`extra`, `localmodel`, `ui`, `restart`)** | All exited `0` (`AI isolation verified`, `0` mobile/desktop horizontal overflow, `offline reload true`, restart DB parity) |
@@ -116,7 +116,7 @@ Fresh screenshots captured from the compiled application with fictional test dat
 
 | Capability Area | Verification Status | Notes |
 | --- | --- | --- |
-| Authentication, RBAC (`FAN` / `ADMIN`), `AuthSession` revocation | Verified Locally + **Verified Live** | Interactive `admin:first` awaits operator email entry after local `.env` `DATABASE_URL` fix |
+| Authentication, RBAC (`FAN` / `ADMIN`), `AuthSession` revocation | Verified Locally + **Verified Live** | `first-admin.js` cold-Neon `P2028` fixed (`maxWait: 15000`); awaiting operator email input |
 | Live Manual Scoring, UNDO & Looping T10 Demo | Verified Locally (`test`, `ui`) + **Demo Verified Live** | Demo fixture script (`seed:demo`) ready & awaiting Neon approval |
 | Real-Time WebSockets, Ordering & Reconnection Replay | Verified Locally (`50` users) + **WSS Replay Verified Live** | Hosted 50-client load script (`scripts/hosted-load-check.js`) awaiting approval |
 | Live Predictions, Quiz, Leaderboard & Partial-Over `VOID` | Verified Locally + **Verified Live** (`OVER:47:2:7` settled) | Coalesced `$transaction` settlement |
@@ -124,7 +124,7 @@ Fresh screenshots captured from the compiled application with fictional test dat
 | Ask AI (Local TF-IDF + Player NLU + Optional Gemini `/ask`) | Verified Locally + **Verified Live** | Live Gemini awaits optional `GEMINI_API_KEY` on Railway |
 | k-NN Innings Highlights, Commentary & Voice Controls | Verified Locally + **Verified Live** | Live browser voice button verified; Chromium mic speech tested locally via test double |
 | Offline Scorecard (`sessionStorage`) & PWA Service Worker | Verified Locally + **Verified Live** | Offline reload & reconnect recovery verified on Railway |
-| Neon PostgreSQL Migrations & Safety | **Verified (`7/7` applied, `/api/ready` 200 on Railway)** | Local `backend/.env` `DATABASE_URL=""` needs pasting locally for CLI commands |
+| Neon PostgreSQL Migrations & Safety | **Verified (`7/7` applied, `db:check` OK, `/api/ready` 200)** | Zero destructive operations run on Neon (`0` Admins, `1` non-test registered user) |
 | Public HTTPS Hosting & Submission Entry | **Public URL Live** / Entry **PENDING Approval** | Awaiting `admin:first`, optional seed/load-test approval & final submission confirmation |
 
 ---
@@ -133,8 +133,8 @@ Fresh screenshots captured from the compiled application with fictional test dat
 
 - [x] Code, tests, and walkthrough pushed to `KSiraswa/krikbuzz-live` (`main`)
 - [x] Railway deployment online at `https://krikbuzz-live-production-55d0c841.up.railway.app` (`/api/health` & `/api/ready` 200)
-- [x] Live Fan auth, WSS + reconnect replay, demo scoring, chat moderation, Ask AI, predictions/leaderboard, PWA offline scorecard & mobile verified
-- [ ] Restore local Neon `DATABASE_URL` in `backend/.env` and promote first Admin via `npm run admin:first --prefix backend`
+- [x] Local Neon connectivity (`db:check` & `db:status` `7/7`) and live Fan auth, WSS + reconnect replay, demo scoring, chat moderation, Ask AI, predictions/leaderboard, PWA offline scorecard & mobile verified
+- [ ] Run interactive `npm run admin:first --prefix backend` to promote your registered personal email to Admin
 - [ ] *(Optional)* Approve running `npm run seed:demo --prefix backend` against production Neon and test Admin live scoring/UNDO on hosted UI
 - [ ] *(Optional)* Approve running `node scripts/hosted-load-check.js https://krikbuzz-live-production-55d0c841.up.railway.app`
 - [ ] Submit final competition entry with explicit user confirmation

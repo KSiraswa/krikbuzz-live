@@ -146,7 +146,7 @@ async function seedDemoFixture(prisma) {
             matchCreated,
             setupCreated,
         };
-    }, { isolationLevel: "Serializable", timeout: 20000 });
+    }, { isolationLevel: "Serializable", maxWait: 15000, timeout: 20000 });
 }
 
 if (require.main === module) {
