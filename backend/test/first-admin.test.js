@@ -2,11 +2,29 @@ const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const { randomBytes } = require("node:crypto");
 const { startFixture } = require("./fixture");
-const { SetupError, formatSetupError, setFirstAdmin } = require("../scripts/first-admin");
+const { SetupError, formatSetupError, setFirstAdmin, promptForAdmin } = require("../scripts/first-admin");
 
 let app;
 before(async () => { app = await startFixture(); });
 after(async () => { await app?.close(); });
+
+test("blank account or non-exact GRANT never opens a transaction", async () => {
+    for (const answers of [["  "], ["owner@example.org", "grant"], ["owner@example.org", "GRANT "]]) {
+        await promptForAdmin({ question: async () => answers.shift() }, {
+            $transaction: () => assert.fail("Unconfirmed role change"),
+        });
+        assert.equal(answers.length, 0);
+    }
+});
+
+test("start timeout, expired transaction and access errors have distinct safe diagnostics", () => {
+    const safe = (code, message) => formatSetupError({ code, message: message + " PRIVATE" });
+    assert.match(safe("P2028", "Unable to start a transaction in the given time"), /start in time/);
+    assert.match(safe("P2028", "expired"), /expired/);
+    assert.match(safe("42501", "denied"), /UPDATE/);
+    assert.match(safe("P2022", "missing"), /db:status/);
+    assert.doesNotMatch(safe("PRIVATE", "connection"), /PRIVATE/);
+});
 
 test("setFirstAdmin sets explicit transaction maxWait for cold pooled connections", async () => {
     let seenOptions = null;

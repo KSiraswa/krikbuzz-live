@@ -4,10 +4,15 @@ class SetupError extends Error {}
 
 function formatSetupError(error) {
     if (error instanceof SetupError) return error.message;
-    const code = typeof error?.code === "string" && /^[A-Z0-9_]{2,24}$/.test(error.code) ? error.code : null;
+    const code = typeof error?.code === "string" && /^P\d{4}$/.test(error.code) ? error.code : null;
     if (code === "P2028") {
-        return "Setup failed (P2028): Timed out starting the database transaction. Check your Neon connection and retry.";
+        if (/start a transaction|starting (?:a |the )?transaction/i.test(error.message)) {
+            return "Setup failed (P2028). The transaction could not start in time. Run db:check and retry.";
+        }
+        return "Setup failed (P2028). The transaction expired or closed. Check database latency and retry.";
     }
+    if (code === "P1010" || error?.code === "42501") return "Setup failed. Check SELECT and role UPDATE privileges on User.";
+    if (code === "P2021" || code === "P2022") return "Setup failed. Check schema migrations with db:status.";
     if (code === "P2034") {
         return "Setup failed (P2034): Database write conflict while updating role. Retry setup.";
     }
@@ -35,20 +40,24 @@ async function setFirstAdmin(prisma, email) {
     }, { isolationLevel: "Serializable", maxWait: 15000, timeout: 15000 });
 }
 
+async function promptForAdmin(terminal, prisma) {
+    const email = await terminal.question("Email of the account you registered and control: ");
+    if (!email.trim()) return;
+    const confirmation = await terminal.question("Grant this account full Admin access? Type GRANT to confirm: ");
+    if (confirmation !== "GRANT") {
+        console.log("Confirmation did not match GRANT. No role was changed.");
+        return;
+    }
+    await setFirstAdmin(prisma, email);
+    console.log("First Admin configured. Refresh your account page.");
+}
+
 async function main() {
     if (!process.stdin.isTTY) throw new SetupError("Run setup from an interactive terminal.");
     const prisma = require("../db");
     const terminal = createInterface({ input: process.stdin, output: process.stdout });
     try {
-        const email = await terminal.question("Email of the account you registered and control: ");
-        if (!email.trim()) return;
-        const confirmation = await terminal.question("Grant this account full Admin access? Type GRANT to confirm: ");
-        if (confirmation !== "GRANT") {
-            console.log("Confirmation did not match GRANT. No role was changed.");
-            return;
-        }
-        await setFirstAdmin(prisma, email);
-        console.log("First Admin configured. Refresh your account page.");
+        await promptForAdmin(terminal, prisma);
     } finally {
         terminal.close();
         await prisma.$disconnect();
@@ -62,4 +71,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { SetupError, formatSetupError, setFirstAdmin };
+module.exports = { SetupError, formatSetupError, setFirstAdmin, promptForAdmin };

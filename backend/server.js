@@ -2,6 +2,7 @@ const prisma = require("./db");
 const path = require("node:path");
 const { createServer } = require("./app");
 const server = createServer({
+    commit: process.env.RAILWAY_GIT_COMMIT_SHA,
     prisma, secret: process.env.JWT_SECRET, proxyHops: process.env.TRUST_PROXY_HOPS,
     redisUrl: process.env.REDIS_URL,
     vapid: {

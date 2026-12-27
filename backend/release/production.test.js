@@ -10,7 +10,7 @@ const { startFixture } = require("../test/fixture");
 const dist = path.resolve(__dirname, "../../frontend/dist");
 let app;
 
-before(async () => { app = await startFixture(0, { dist, proxyHops: "1" }); });
+before(async () => { app = await startFixture(0, { dist, proxyHops: "1", commit: "a".repeat(40) }); });
 after(async () => { await app?.close(); });
 
 test("built homepage, deep links and fingerprinted assets share one origin", async () => {
@@ -41,6 +41,7 @@ test("built homepage, deep links and fingerprinted assets share one origin", asy
 test("API access checks, readiness and missing routes never return the SPA", async () => {
     const ready = await fetch(app.url + "/api/ready");
     assert.equal(ready.status, 200);
+    assert.equal(ready.headers.get("x-release"), "a".repeat(40));
     assert.equal(ready.headers.get("cache-control"), "no-store");
     assert.deepEqual(await ready.json(), { status: "ready" });
     const denied = await fetch(app.url + "/api/match-centre", { headers: { Origin: "https://example.org" } });
@@ -61,13 +62,14 @@ test("failed readiness check hides database errors and leaves liveness available
     const secret = randomBytes(32).toString("hex");
     let queries = 0;
     const prisma = { $queryRaw: async () => { queries++; throw new Error(secret); } };
-    const server = createServer({ prisma, secret, dist }).listen(0, "127.0.0.1");
+    const server = createServer({ prisma, secret, dist, commit: secret }).listen(0, "127.0.0.1");
     t.after(() => { server.closeLive(); server.close(); });
     await once(server, "listening");
     const url = "http://127.0.0.1:" + server.address().port;
     for (let i = 0; i < 2; i++) {
         const response = await fetch(url + "/api/ready");
         assert.equal(response.status, 503);
+        assert.equal(response.headers.get("x-release"), null);
         assert.deepEqual(await response.json(), { status: "unavailable" });
     }
     assert.equal(queries, 1);

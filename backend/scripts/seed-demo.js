@@ -1,4 +1,4 @@
-const path = require("node:path");
+class SeedConflict extends Error {}
 
 const DEMO_START = new Date("2026-12-27T14:00:00Z");
 const DEMO_VENUE = "National Cricket Ground";
@@ -44,7 +44,13 @@ const TEAMS = [
 ];
 
 async function ensureTeam(tx, spec) {
-    let team = await tx.team.findUnique({ where: { code: spec.code } });
+    const candidates = await tx.team.findMany({ where: { OR: [
+        { code: spec.code }, { name: { equals: spec.name, mode: "insensitive" } },
+    ] } });
+    let [team] = candidates;
+    if (team && (candidates.length > 1 || team.archived || team.name !== spec.name || team.code !== spec.code)) {
+        throw new SeedConflict("Demo team name or code conflicts with existing data.");
+    }
     let teamCreated = false;
     if (!team) {
         team = await tx.team.create({
@@ -54,27 +60,28 @@ async function ensureTeam(tx, spec) {
     }
 
     const existing = await tx.player.findMany({
-        where: { teamId: team.id, archived: false },
+        where: { teamId: team.id },
         orderBy: [{ name: "asc" }],
     });
     const usedJerseys = new Set(existing.map(p => p.jerseyNumber).filter(n => n !== null));
-    const xi = [];
-    let playersCreated = 0;
+    const missing = [];
 
     for (const [name, role, jersey] of spec.players) {
-        let player = existing.find(p => p.name.toLowerCase() === name.toLowerCase());
+        const matches = existing.filter(p => p.name.trim().toLowerCase() === name.toLowerCase());
+        const [player] = matches;
+        if (player && (matches.length > 1 || player.archived || player.role !== role)) {
+            throw new SeedConflict("Demo player conflicts with an existing roster.");
+        }
         if (!player) {
             const assignedJersey = usedJerseys.has(jersey) ? null : jersey;
             if (assignedJersey !== null) usedJerseys.add(assignedJersey);
-            player = await tx.player.create({
-                data: { teamId: team.id, name, role, jerseyNumber: assignedJersey },
-            });
-            playersCreated++;
+            missing.push({ teamId: team.id, name, role, jerseyNumber: assignedJersey });
         }
-        xi.push(player);
     }
-
-    return { team, xi, teamCreated, playersCreated };
+    // Keep network round trips bounded on Neon. INSERT RETURNING order is unspecified.
+    if (missing.length) existing.push(...await tx.player.createManyAndReturn({ data: missing }));
+    const xi = spec.players.map(([name]) => existing.find(p => p.name.trim().toLowerCase() === name.toLowerCase()));
+    return { team, xi, teamCreated, playersCreated: missing.length };
 }
 
 async function seedDemoFixture(prisma) {
@@ -82,13 +89,17 @@ async function seedDemoFixture(prisma) {
         const home = await ensureTeam(tx, TEAMS[0]);
         const away = await ensureTeam(tx, TEAMS[1]);
 
-        let match = await tx.match.findFirst({
+        const matches = await tx.match.findMany({
             where: {
                 homeTeamId: home.team.id,
                 awayTeamId: away.team.id,
                 startsAt: DEMO_START,
             },
         });
+        let [match] = matches;
+        if (match && (matches.length > 1 || match.cancelled || match.format !== DEMO_FORMAT || match.venue !== DEMO_VENUE)) {
+            throw new SeedConflict("Demo fixture conflicts with an existing match.");
+        }
         let matchCreated = false;
         if (!match) {
             match = await tx.match.create({
@@ -106,7 +117,19 @@ async function seedDemoFixture(prisma) {
         const existingSetup = await tx.matchSetup.findFirst({
             where: { matchId: match.id },
             orderBy: { version: "desc" },
+            include: { members: true, innings: true },
         });
+        if (existingSetup) {
+            const opening = existingSetup.innings.find(i => i.number === 1);
+            const validXI = [home, away].every(({ team, xi }) => xi.every(p =>
+                existingSetup.members.some(m => m.teamId === team.id && m.playerId === p.id)));
+            if (!validXI || existingSetup.members.length !== 22 || existingSetup.tossWinnerId !== home.team.id ||
+                existingSetup.decision !== "BAT" || opening?.overLimit !== 10 || opening.battingTeamId !== home.team.id ||
+                opening.bowlingTeamId !== away.team.id || opening.strikerId !== home.xi[0].id ||
+                opening.nonStrikerId !== home.xi[1].id || opening.bowlerId !== away.xi[6].id) {
+                throw new SeedConflict("Existing match setup differs from the demo. No changes made.");
+            }
+        }
         let setupCreated = false;
         if (!existingSetup) {
             await tx.matchSetup.create({
@@ -150,14 +173,13 @@ async function seedDemoFixture(prisma) {
 }
 
 if (require.main === module) {
-    require("dotenv").config({ path: path.join(__dirname, "../.env"), quiet: true });
     const prisma = require("../db");
     seedDemoFixture(prisma)
         .then(summary => {
             console.log("Demo seed summary:", JSON.stringify(summary));
         })
         .catch(error => {
-            console.error("Demo seed failed:", error.message);
+            console.error("Demo seed failed.", error instanceof SeedConflict ? error.message : "Check db:check and db:status.");
             process.exitCode = 1;
         })
         .finally(() => prisma.$disconnect());

@@ -10,7 +10,7 @@ const { configureProduction, serveFrontend, readiness } = require("./production"
 function createApp(config) {
     const app = express();
     app.disable("x-powered-by");
-    if (config.dist) configureProduction(app, config.proxyHops);
+    if (config.dist) configureProduction(app, config.proxyHops, config.commit);
     else app.use(cors());
     app.get("/api/health", (req, res) => res.json({ status: "ok" }));
 

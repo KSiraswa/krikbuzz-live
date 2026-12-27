@@ -9,9 +9,10 @@ let step = "starting the isolated server";
 
 async function setupGame(api) {
     const email = "manager@example.org";
+    const password = randomBytes(16).toString("hex");
     const signup = await fetch(api.url + "/api/auth/signup", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "Manager", email, password: randomBytes(16).toString("hex") }),
+        body: JSON.stringify({ name: "Manager", email, password }),
     });
     assert.equal(signup.status, 201);
     const { token } = await signup.json();
@@ -47,7 +48,7 @@ async function setupGame(api) {
         opening: { strikerId: home.xi[0], nonStrikerId: home.xi[1], bowlerId: away.xi[0] },
     }, "PUT");
     await send("score", { version: 0, type: "START", setupVersion: 1 });
-    return (version, action) => send("score", { version, ...action });
+    return { email, password, matchId: match.id, score: (version, action) => send("score", { version, ...action }) };
 }
 
 async function run() {
@@ -77,7 +78,8 @@ async function run() {
         }));
 
         step = "creating test teams and fixture";
-        const score = await setupGame(api);
+        const manager = await setupGame(api);
+        const { score } = manager;
         const password = randomBytes(16).toString("hex");
         async function submitCredentials() {
             await page.locator("#email").fill("fan@example.org");
@@ -92,6 +94,9 @@ async function run() {
         await page.getByText("Create an account").click();
         await page.locator("#name").fill("Fan");
         await submitCredentials();
+        await page.getByRole("link", { name: "Match history" }).click();
+        await page.getByRole("heading", { name: "Match history" }).waitFor();
+        await page.getByRole("link", { name: "Match centre", exact: true }).last().click();
         await page.locator(".feature").getByText("Live score").click();
         await page.locator(".score-nav .online").waitFor();
         assert.equal(await page.locator(".scoring-pad").count(), 0);
@@ -106,6 +111,22 @@ async function run() {
         await page.getByText("Connected", { exact: true }).waitFor();
         await score(2, { type: "UNDO" });
         await page.locator(".assistant-answer").getByText(/0\/0/).waitFor();
+        step = "admin dashboard, manual scoring and undo in a second browser context";
+        const admin = await browser.newPage();
+        admin.setDefaultTimeout(12000);
+        await admin.goto(api.url + "/login");
+        await admin.locator("#email").fill(manager.email);
+        await admin.locator("#password").fill(manager.password);
+        await admin.locator("button.primary").click();
+        await admin.getByRole("link", { name: "Admin", exact: true }).click();
+        await admin.getByRole("heading", { name: "Admin dashboard" }).waitFor();
+        await admin.goto(api.url + "/matches/" + manager.matchId + "/live");
+        await admin.locator(".run-pad").getByRole("button", { name: "6" }).click();
+        await page.locator(".assistant-answer").getByText(/6\/0/).waitFor();
+        admin.once("dialog", dialog => dialog.accept());
+        await admin.getByRole("button", { name: "Undo last action" }).click();
+        await page.locator(".assistant-answer").getByText(/0\/0/).waitFor();
+        await admin.close();
         step = "checking WebSocket notifications";
         assert.ok(notices >= 2);
 
@@ -183,6 +204,21 @@ async function run() {
         await page.locator(".report-banner").waitFor();
         await page.waitForFunction(() => navigator.serviceWorker.controller &&
             sessionStorage.getItem("krikbuzz.scorecard")?.includes('"matchId":"demo"'));
+        step = "Chrome PWA installability checks";
+        // Chrome disables installation in the incognito contexts used for test accounts.
+        const profile = await chromium.launchPersistentContext("", { channel: "chrome", headless: true });
+        try {
+            const installPage = await profile.newPage();
+            await installPage.goto(api.url);
+            await installPage.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+            const cdp = await profile.newCDPSession(installPage);
+            const { installabilityErrors } = await cdp.send("Page.getInstallabilityErrors");
+            if (installabilityErrors.length) console.error(installabilityErrors.map(e => e.errorId));
+            assert.deepEqual(installabilityErrors, []);
+        } finally {
+            await profile.close();
+        }
+        step = "offline reload, recovery and logout";
         assert.equal(await page.evaluate(async () => {
             for (const key of await caches.keys()) {
                 const cache = await caches.open(key);

@@ -13,4 +13,6 @@ const adapter = new PrismaNeon({
     connectionTimeoutMillis: 15000,
 });
 
-module.exports = new PrismaClient({ adapter });
+// A new pooled Neon connection can take longer than Prisma's default 2s.
+// Allow connection acquisition without extending running transaction lifetimes.
+module.exports = new PrismaClient({ adapter, transactionOptions: { maxWait: 15000 } });
