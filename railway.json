@@ -1,0 +1,11 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "buildCommand": "npm run release"
+  },
+  "deploy": {
+    "startCommand": "node backend/production-server.js",
+    "healthcheckPath": "/api/ready",
+    "healthcheckTimeout": 120
+  }
+}

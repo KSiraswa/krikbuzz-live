@@ -1,6 +1,63 @@
 # krikbuzz-live
 AI-powered real-time cricket match centre
 
+Krikbuzz Live combines a React and Vite frontend with an Express server,
+Prisma, Neon PostgreSQL and WebSockets. Fans can follow fixtures and
+favourite teams, view live scores, review scorecards and filter commentary.
+Admins manage squads, prepare playing XIs and record match events. The
+scoring engine supports T10, T20, ODI and Test matches.
+
+## Production release
+
+Use Node.js 24 from the repository root. Configure `DATABASE_URL` and a
+random `JWT_SECRET` of at least 32 characters in the hosting environment
+or in your Git-ignored `backend/.env` for local use. Refer to the
+[database setup guide](backend/README.md) for migration checks and the
+first Admin account. Never put secrets in frontend variables.
+
+```sh
+npm ci
+npm run release
+npm run test:browser
+npm start
+```
+
+The release command installs locked backend and frontend dependencies,
+generates Prisma Client, builds React, checks lint and runs the automated
+test suites. It does not apply migrations. The separate browser test uses
+installed Chrome and an in-memory PostgreSQL database. It exercises the
+production server with temporary accounts, live updates and score corrections.
+
+Open [the app](http://localhost:5000) on the default port. Set `HOST` to
+`127.0.0.1` for a loopback-only preview. Use `PORT` to change the port.
+Production serves the frontend, API and WebSocket upgrades on one port.
+`GET /api/health` checks HTTP liveness. `GET /api/ready` checks database
+access and core tables, caches the status for five seconds and responds
+with 503 when unavailable.
+
+### Hosting
+
+Choose one deployment target. Use the repository root as the service
+directory and keep a single running instance for live notifications.
+Route HTTPS and WebSocket upgrades to the same host, preserving the host
+header. Set `TRUST_PROXY_HOPS` only for the verified number of trusted
+reverse proxies on every path to Express. Direct connections default to
+zero. See [Express proxy configuration](https://expressjs.com/en/guide/behind-proxies/).
+
+- [Render Blueprint](https://render.com/docs/blueprint-spec) uses
+  [render.yaml](render.yaml). It prompts for the Neon URL and generates
+  a fresh signing secret. Automatic redeploys are disabled. Confirm the
+  single-proxy setting before deploying.
+- [Railway](https://docs.railway.com/config-as-code/reference) uses
+  [railway.json](railway.json). Supply the Neon URL, an independent signing
+  secret and the appropriate proxy setting as service variables.
+
+Both configurations use `npm run release` and `node backend/production-server.js`.
+Before routing traffic, check migration status, confirm `/api/ready` returns
+200 and verify a signed-in match page reports **Connected**. To roll back
+this release, redeploy the last working application revision. This release
+adds no database changes.
+
 ## Ask Krikbuzz
 
 Sign in and open **Ask AI** on a live or finished fixture. Pick an innings

@@ -9,7 +9,7 @@ const { PrismaClient } = require("@prisma/client");
 const { createServer } = require("../app");
 
 // Run the real migrations and Prisma queries in memory, without loading .env.
-async function startFixture(port = 0) {
+async function startFixture(port = 0, options = {}) {
     const db = new PGlite();
     const migrations = path.join(__dirname, "../prisma/migrations");
     for (const folder of fs.readdirSync(migrations).filter(name => /^\d/.test(name)).sort()) {
@@ -23,13 +23,14 @@ async function startFixture(port = 0) {
     });
     const prisma = new PrismaClient({ adapter });
     const secret = randomBytes(64).toString("base64url");
-    const server = createServer({ prisma, secret }).listen(port, "127.0.0.1");
+    const server = createServer({ ...options, prisma, secret }).listen(port, "127.0.0.1");
     await once(server, "listening");
     return {
         url: "http://127.0.0.1:" + server.address().port,
         prisma,
         secret,
         async close() {
+            server.closeLive();
             await new Promise(resolve => server.close(resolve));
             await prisma.$disconnect();
             await socket.stop();

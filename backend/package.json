@@ -16,6 +16,11 @@
   "author": "",
   "license": "ISC",
   "type": "commonjs",
+  "overrides": {
+    "@prisma/config": { "effect": "3.22.6" },
+    "prisma": { "mysql2": "3.27.0" },
+    "nodemon": { "minimatch": "11.0.27" }
+  },
   "dependencies": {
     "@neondatabase/serverless": "1.2.2",
     "@prisma/adapter-neon": "7.10.1",

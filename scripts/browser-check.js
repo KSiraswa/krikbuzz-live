@@ -1,0 +1,135 @@
+const assert = require("node:assert/strict");
+const { randomBytes } = require("node:crypto");
+const path = require("node:path");
+const { chromium } = require("playwright-core");
+const { startFixture } = require("../backend/test/fixture");
+const { setFirstAdmin } = require("../backend/scripts/first-admin");
+
+let step = "starting the isolated server";
+
+async function setupGame(api) {
+    const email = "manager@example.org";
+    const signup = await fetch(api.url + "/api/auth/signup", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Manager", email, password: randomBytes(16).toString("hex") }),
+    });
+    assert.equal(signup.status, 201);
+    const { token } = await signup.json();
+    await setFirstAdmin(api.prisma, email);
+
+    async function squad(code, city) {
+        const team = await api.prisma.team.create({ data: {
+            city, name: city + " XI", code,
+            players: { create: Array.from({ length: 11 }, (_, i) => ({
+                name: code + " Player " + (i + 1), jerseyNumber: i + 1,
+                role: ["BATTER", "BOWLER", "WICKET_KEEPER", "ALL_ROUNDER"][i % 4],
+            })) },
+        }, include: { players: { orderBy: { jerseyNumber: "asc" } } } });
+        return { id: team.id, xi: team.players.map(player => player.id) };
+    }
+
+    const home = await squad("MUM", "Mumbai");
+    const away = await squad("PUN", "Pune");
+    const match = await api.prisma.match.create({ data: {
+        homeTeamId: home.id, awayTeamId: away.id, venue: "Central Oval",
+        startsAt: new Date("2099-07-01T12:00:00Z"), format: "T20",
+    } });
+    async function send(route, body, method = "POST") {
+        const response = await fetch(api.url + "/api/matches/" + match.id + "/" + route, {
+            method, headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+        });
+        assert.ok(response.ok, route + " status " + response.status);
+        return response.json();
+    }
+    await send("setup", {
+        version: 0, homeXI: home.xi, awayXI: away.xi, toss: { winnerId: home.id, decision: "BAT" },
+        opening: { strikerId: home.xi[0], nonStrikerId: home.xi[1], bowlerId: away.xi[0] },
+    }, "PUT");
+    await send("score", { version: 0, type: "START", setupVersion: 1 });
+    return (version, action) => send("score", { version, ...action });
+}
+
+async function run() {
+    const dist = path.resolve(__dirname, "../frontend/dist");
+    const api = await startFixture(0, { dist, proxyHops: "1" });
+    let browser;
+    try {
+        step = "opening Chrome";
+        browser = await chromium.launch({ channel: "chrome", headless: true });
+        const page = await browser.newPage({ viewport: { width: 1366, height: 800 } });
+        page.setDefaultTimeout(12000);
+        const errors = [];
+        page.on("pageerror", error => errors.push(error.name));
+        await page.exposeFunction("recordPolicyError", (directive, scheme) => {
+            console.error("CSP", directive, scheme);
+            errors.push("CSP " + directive + " " + scheme);
+        });
+        await page.addInitScript(() => {
+            document.addEventListener("securitypolicyviolation", event => {
+                const scheme = event.blockedURI.match(/^([a-z]+):/)?.[1] || "inline";
+                window.recordPolicyError(event.effectiveDirective, scheme);
+            });
+        });
+        let notices = 0;
+        page.on("websocket", socket => socket.on("framereceived", ({ payload }) => {
+            if (String(payload).includes('"SCORE"')) notices++;
+        }));
+
+        step = "creating test teams and fixture";
+        const score = await setupGame(api);
+        const password = randomBytes(16).toString("hex");
+        async function submitCredentials() {
+            await page.locator("#email").fill("fan@example.org");
+            await page.locator("#password").fill(password);
+            await page.locator("button.primary").click();
+            await page.waitForURL(api.url + "/");
+        }
+
+        step = "registration and protected routes";
+        await page.goto(api.url + "/history");
+        await page.waitForURL(api.url + "/login");
+        await page.getByText("Create an account").click();
+        await page.locator("#name").fill("Fan");
+        await submitCredentials();
+        await page.locator(".feature").getByText("Live score").click();
+        await page.locator(".score-nav .online").waitFor();
+        assert.equal(await page.locator(".scoring-pad").count(), 0);
+
+        step = "live delivery, reload and scoring correction";
+        await score(1, { type: "BALL", runs: 4 });
+        await page.locator(".score-total").getByText("4/0").waitFor();
+        await page.getByText("Ask AI").click();
+        await page.locator(".assistant-answer").waitFor();
+        await page.reload();
+        await page.locator(".assistant-answer").getByText(/4\/0/).waitFor();
+        await page.getByText("Connected", { exact: true }).waitFor();
+        await score(2, { type: "UNDO" });
+        await page.locator(".assistant-answer").getByText(/0\/0/).waitFor();
+        step = "checking WebSocket notifications";
+        assert.ok(notices >= 2);
+
+        step = "mobile layout, logout and login";
+        await page.setViewportSize({ width: 320, height: 720 });
+        await page.evaluate(() => document.fonts.ready);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await page.getByRole("link", { name: "Account" }).click();
+        await page.getByRole("button", { name: "Log out" }).click();
+        await page.waitForURL(api.url + "/login");
+        await submitCredentials();
+        await page.locator(".feature").waitFor();
+        step = "checking browser errors";
+        if (errors.length) console.error("Browser issues", [...new Set(errors)]);
+        assert.deepEqual(errors, []);
+        console.log("Production browser checks passed on desktop and mobile widths.");
+    } finally {
+        await browser?.close();
+        await api.close();
+    }
+}
+
+run().catch(error => {
+    // Browser traces can contain form values. Only report the failing step.
+    console.error("Browser check failed while " + step + " (" + error.name + ").");
+    process.exitCode = 1;
+});

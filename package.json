@@ -1,0 +1,17 @@
+{
+  "name": "krikbuzz-live",
+  "version": "1.0.0",
+  "private": true,
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "setup": "npm ci --prefix backend --include=dev && npm ci --prefix frontend --include=dev",
+    "build": "npm run db:generate --prefix backend && npm run build --prefix frontend",
+    "start": "node backend/production-server.js",
+    "test": "npm run lint --prefix frontend && npm test --prefix frontend && npm test --prefix backend && node --test --test-isolation=none backend/release/*.test.js",
+    "test:browser": "node scripts/browser-check.js",
+    "release": "npm run setup && npm run build && npm test"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

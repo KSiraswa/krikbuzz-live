@@ -3,11 +3,13 @@ const cors = require("cors");
 const { createAuth } = require("./auth");
 const { createCricket } = require("./cricket");
 const { attachLive } = require("./live");
+const { configureProduction, serveFrontend, readiness } = require("./production");
 
 function createApp(config) {
     const app = express();
     app.disable("x-powered-by");
-    app.use(cors());
+    if (config.dist) configureProduction(app, config.proxyHops);
+    else app.use(cors());
     app.get("/api/health", (req, res) => res.json({ status: "ok" }));
 
     const auth = createAuth(config);
@@ -16,8 +18,11 @@ function createApp(config) {
         res.set("Cache-Control", "no-store");
         next();
     }, express.json({ limit: "8kb" }));
+    app.get("/api/ready", readiness(config.prisma));
     app.use("/api/auth", auth.router);
     app.use("/api", auth.authenticate, createCricket(config.prisma));
+    app.use("/api", (req, res) => res.status(404).json({ error: "API route not found." }));
+    if (config.dist) serveFrontend(app, config.dist);
 
     // Never return parser input, database details or stack traces to clients.
     app.use((error, req, res, next) => {
@@ -33,7 +38,8 @@ function createApp(config) {
 function createServer(config) {
     const app = createApp(config);
     const server = require("node:http").createServer(app);
-    app.locals.live = attachLive(server, app.locals.verifySession);
+    app.locals.live = attachLive(server, app.locals.verifySession, Boolean(config.dist));
+    server.closeLive = app.locals.live.close;
     return server;
 }
 

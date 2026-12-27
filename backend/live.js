@@ -2,9 +2,13 @@ const { WebSocket, WebSocketServer } = require("ws");
 const isUUID = require("validator/lib/isUUID");
 
 // The socket only announces committed revisions. Scores are read via authenticated HTTP.
-function attachLive(server, verifySession) {
+function attachLive(server, verifySession, sameOrigin = false) {
     const sockets = new WebSocketServer({ server, path: "/api/live", maxPayload: 4096 });
-    sockets.on("connection", socket => {
+    sockets.on("connection", (socket, request) => {
+        const { origin, host } = request.headers;
+        if (sameOrigin && origin && origin !== "https://" + host && origin !== "http://" + host) {
+            return socket.close(1008);
+        }
         let deadline = setTimeout(() => socket.close(1008), 15000);
         socket.on("close", () => clearTimeout(deadline));
         socket.on("error", () => socket.terminate());
@@ -40,6 +44,11 @@ function attachLive(server, verifySession) {
     server.on("close", () => clearInterval(heartbeat));
 
     return {
+        close() {
+            clearInterval(heartbeat);
+            sockets.close();
+            for (const socket of sockets.clients) socket.close(1001);
+        },
         publish(matchId, version) {
             const message = JSON.stringify({ type: "SCORE", matchId, version });
             for (const socket of sockets.clients) {

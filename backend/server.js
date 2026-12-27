@@ -1,8 +1,30 @@
 const prisma = require("./db");
+const path = require("node:path");
 const { createServer } = require("./app");
-const server = createServer({ prisma, secret: process.env.JWT_SECRET });
-const PORT = process.env.PORT || 5000;
-
-server.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
+const server = createServer({
+    prisma, secret: process.env.JWT_SECRET, proxyHops: process.env.TRUST_PROXY_HOPS,
+    dist: process.env.NODE_ENV === "production" ? path.resolve(__dirname, "../frontend/dist") : null,
 });
+const port = Number(process.env.PORT || 5000);
+if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid PORT.");
+
+server.listen(port, process.env.HOST || "0.0.0.0", () => {
+    console.log(`Server running on port ${port}`);
+});
+
+let closing = false;
+function shutdown() {
+    if (closing) return;
+    closing = true;
+    setTimeout(() => process.exit(1), 15000).unref();
+    server.close(async () => {
+        try {
+            await prisma.$disconnect();
+        } catch {
+            process.exitCode = 1;
+        }
+    });
+    server.closeLive();
+}
+process.once("SIGTERM", shutdown);
+process.once("SIGINT", shutdown);
