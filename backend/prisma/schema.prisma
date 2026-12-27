@@ -19,6 +19,38 @@ model User {
   role         Role          @default(FAN)
   createdAt    DateTime      @default(now()) @db.Timestamptz(3)
   sessions     AuthSession[]
+  chatMessages ChatMessage[]
+  quizEntries  QuizEntry[]
+}
+
+model DemoStream {
+  id        String   @id
+  startedAt DateTime @default(now()) @db.Timestamptz(3)
+  actions   Json
+  advances  Int      @default(0)
+}
+
+model ChatMessage {
+  id        Int      @id @default(autoincrement())
+  matchId   String
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onUpdate: Restrict)
+  text      String   @db.VarChar(280)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([matchId, id])
+  @@index([userId, createdAt])
+}
+
+model QuizEntry {
+  matchId String
+  userId  String  @db.Uuid
+  user    User    @relation(fields: [userId], references: [id], onUpdate: Restrict)
+  round   Int
+  answer  Int
+  correct Boolean
+
+  @@id([matchId, userId, round])
 }
 
 model AuthSession {

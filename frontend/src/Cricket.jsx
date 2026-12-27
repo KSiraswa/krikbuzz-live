@@ -77,7 +77,7 @@ function Match({ match, admin, players }) {
           Opening bowler · {names([opening.bowlerId])}</p>}
       </details>}
       {(match.score || match.setup.stage === 'READY') && <Link className="score-link" to={'/matches/' + match.id + '/live'}>
-        {match.setup.stage === 'FINISHED' ? 'Result' : match.score ? 'Live score' :
+        {match.demo ? 'Watch demo' : match.setup.stage === 'FINISHED' ? 'Result' : match.score ? 'Live score' :
           admin ? 'Open scoring' : 'Follow match'} <ArrowRight />
       </Link>}
       {match.score && <div className="match-links">
@@ -247,7 +247,9 @@ export default function Cricket({ section, user, logout, busy }) {
       : [request('teams' + suffix, options), request('players' + suffix, options), request('matches', options)]
     Promise.all(requests)
       .then(parts => {
-        if (!controller.signal.aborted) setData(Object.assign({}, ...parts))
+        const result = Object.assign({}, ...parts)
+        if (dashboard) result.matches = result.matches.filter(match => !match.demo)
+        if (!controller.signal.aborted) setData(result)
       }).catch(err => {
         if (controller.signal.aborted) return
         if (err.status === 401) {
@@ -257,7 +259,7 @@ export default function Cricket({ section, user, logout, busy }) {
         else setError('Could not load cricket data. Please try again.')
       })
     return () => controller.abort()
-  }, [admin, revision, navigate, live, fan, matchId])
+  }, [admin, revision, navigate, live, fan, matchId, dashboard])
 
   return (
     <div className="cricket">

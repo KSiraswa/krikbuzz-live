@@ -66,6 +66,23 @@ function playerFigures(player, row) {
   return player.name + ' has no batting or bowling figures in this innings.'
 }
 
+// Extract up to three different moments from the same delivery commentary.
+// Prefer the decisive ball, wickets and boundaries, then fill with recent play.
+function highlights(row) {
+  const deliveries = row.deliveries
+  const selected = new Set()
+  const take = ball => { if (ball && selected.size < 3) selected.add(ball) }
+  if (row.end) take(deliveries[0])
+  take(deliveries.find(d => d.wicket))
+  take(deliveries.find(d => d.boundary && d.total >= 6))
+  take(deliveries.find(d => d.boundary && !selected.has(d)))
+  for (const ball of deliveries) {
+    if (selected.size === 3) break
+    take(ball)
+  }
+  return [...selected].sort((a, b) => a.version - b.version)
+}
+
 export function analyse(state, row) {
   const players = state.teams.flatMap(team => team.players)
   const names = new Map(players.map(p => [p.id, p.name]))
@@ -133,5 +150,5 @@ export function analyse(state, row) {
     if (matches.length) return playerFigures(matches[0], row)
     return facts[classify(question)] || 'I couldn’t match that question. Try a suggestion or enter a player’s full name.'
   }
-  return { totals, recap: recap.join(' '), answer }
+  return { totals, recap: recap.join(' '), highlights: highlights(row), answer }
 }

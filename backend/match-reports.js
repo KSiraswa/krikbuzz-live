@@ -1,4 +1,5 @@
 const { id } = require("./cricket-validation");
+const { commentary } = require("./language");
 
 const dismissal = {
     BOWLED: "bowled", CAUGHT: "caught", LBW: "lbw", STUMPED: "stumped",
@@ -66,10 +67,12 @@ function buildReport(state, events) {
                 (ball.wicket === "RUN_OUT" ? "" : " b " + names.get(ball.bowlerId));
             info.falls.push({ playerId: ball.dismissedId, runs, wickets, label });
         }
+        const description = describe(ball, names);
+        const text = commentary(ball, label, { runs, wickets, balls, target: state.innings[number - 1].target }, description);
         info.deliveries.push({
-            version, label, over: ball.over + 1, legal, runs, wickets, total: ball.total, extra: ball.extra,
+            version, label, over: ball.over + 1, legal, runs, wickets, balls, total: ball.total, extra: ball.extra,
             wicket: ball.wicket, boundary: ["NONE", "NO_BALL"].includes(ball.extra) && [4, 6].includes(ball.runs),
-            text: describe(ball, names),
+            batter: names.get(ball.strikerId), bowler: names.get(ball.bowlerId), text,
         });
     }
     for (const row of state.innings) {
@@ -144,4 +147,4 @@ function addReportRoutes(router, prisma) {
     });
 }
 
-module.exports = { addReportRoutes, matchCentre };
+module.exports = { addReportRoutes, matchCentre, buildReport, matchReport };

@@ -225,9 +225,15 @@ test("committed scores notify authenticated viewers, edits lock, undo retains hi
     await post(path, ball, 409);
     assert.equal(scored.state.innings[0].runs, 4);
     assert.equal((await api(path, 200, { token: fan })).version, 2);
+    const url = "matches/" + match.id;
+    const { balls } = await api(url + "/balls?since=1", 200, { token: fan });
+    assert.deepEqual(balls.map(b => [b.type, b.seq, b.total]), [["ball", 2, 4]]);
+    const { answer } = await api(url + "/ask", 200, { token: fan, method: "POST", body: { question: "Score" } });
+    assert.match(answer, /4\/0/);
     const undone = await post(path, { type: "UNDO", version: 2 });
     assert.equal(undone.state.innings[0].balls, 0);
     assert.equal(undone.version, 3);
+    assert.deepEqual((await api(url + "/balls?since=0", 200, { token: fan })).balls, []);
     await post(path, { type: "UNDO", version: 3 }, 409);
     assert.equal(await app.prisma.scoreEvent.count({ where: { matchId: match.id } }), 3);
     assert.equal((await api("matches/" + match.id, 200)).match.setup.stage, "LIVE");

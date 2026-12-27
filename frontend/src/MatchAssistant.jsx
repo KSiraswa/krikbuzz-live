@@ -68,6 +68,12 @@ export default function MatchAssistant({ state, row }) {
         {question && <button onClick={() => setQuestion('')}>Back to recap</button>}
       </div>
       <small>Questions stay in this browser. The local model matches English questions to scorecard stats. Answers update with play.</small>
+      {insights.highlights.length > 0 && <div className="over-review highlights">
+        <strong>Innings highlights</strong>
+        <ol>{insights.highlights.map(ball => <li key={ball.version}>
+          <b>{ball.label}</b><span>{ball.text}</span>
+        </li>)}</ol>
+      </div>}
     </section>
     <OverChart totals={insights.totals} />
   </div>

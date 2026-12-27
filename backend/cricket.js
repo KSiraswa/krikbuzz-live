@@ -6,6 +6,7 @@ const { RequestError, requireValue, id } = require("./cricket-validation");
 const { addMatchSetupRoutes, invalidateSetup, matchInclude, presentMatch, attachSetup, teams, requireUnstarted } = require("./match-setup");
 const { addScoreRoutes } = require("./score-routes");
 const { addReportRoutes } = require("./match-reports");
+const { addRoomRoutes } = require("./room");
 
 function text(value, label, max = 80) {
     requireValue(typeof value === "string" && value.isWellFormed() && !/\p{Cc}/u.test(value),
@@ -121,10 +122,11 @@ const relations = {
     match: matchInclude,
 };
 
-function createCricket(prisma) {
+function createCricket(prisma, room) {
     const router = Router();
     const admin = allowRoles(Role.ADMIN);
     router.use(allowRoles(Role.FAN, Role.ADMIN));
+    addRoomRoutes(router, prisma, room, admin);
     addMatchSetupRoutes(router, prisma, admin);
     addScoreRoutes(router, prisma, admin);
     addReportRoutes(router, prisma);
@@ -154,7 +156,9 @@ function createCricket(prisma) {
             }
             const orderBy = model === "match" ? { startsAt: "asc" } : { name: "asc" };
             const records = await prisma[model].findMany({ where, include, orderBy });
-            res.json({ [plural]: records.map(present) });
+            const results = records.map(present);
+            if (model === "match" && !where.OR) results.push(await room.demo.match());
+            res.json({ [plural]: results });
         });
 
         async function save(req, res) {

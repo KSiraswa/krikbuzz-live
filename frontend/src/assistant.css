@@ -61,6 +61,7 @@
 .over-bars button:is(:hover, [aria-pressed=true]) span { background: #007853; }
 .over-bars button[aria-pressed=true] small { color: #004932; font-weight: 850; }
 .over-review { border-top: 1px solid var(--line); padding-top: 16px; }
+.highlights { margin-top: 18px; }
 .over-review ol { margin: 8px 0 0; list-style: none; padding: 0; }
 .over-review li { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; font-size: 14px; }
 .over-review li b { min-width: 3em; color: #52675c; }

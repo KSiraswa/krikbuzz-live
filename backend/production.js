@@ -43,7 +43,8 @@ function readiness(prisma) {
             until = Infinity;
             pending = (async () => {
                 try {
-                    await prisma.$queryRaw`SELECT 1 FROM "User", "AuthSession", "Match", "ScoreEvent" LIMIT 0`;
+                    await prisma.$queryRaw`SELECT 1 FROM "User", "AuthSession", "Match", "ScoreEvent",
+                        "DemoStream", "ChatMessage", "QuizEntry" LIMIT 0`;
                     return true;
                 } catch {
                     return false;

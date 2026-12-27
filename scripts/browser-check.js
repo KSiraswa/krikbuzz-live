@@ -118,6 +118,22 @@ async function run() {
         await page.waitForURL(api.url + "/login");
         await submitCredentials();
         await page.locator(".feature").waitFor();
+        step = "demo, fan chat and scoring quiz";
+        await page.locator(".demo-link").click();
+        await page.locator(".score-nav .online").waitFor();
+        const firstScore = await page.locator(".score-total").textContent();
+        await page.waitForFunction(score => document.querySelector(".score-total").textContent !== score,
+            firstScore, { timeout: 8000 });
+        const text = "<em>Great shot</em>";
+        await page.getByLabel("Chat message").fill(text);
+        await page.getByLabel("Send message").click();
+        await page.getByRole("log").getByText(text, { exact: true }).waitFor();
+        assert.equal(await page.locator(".chat-log em").count(), 0);
+        await page.locator(".quiz-options button").first().click();
+        await page.locator(".quiz-panel [role=status]").waitFor();
+        await page.reload();
+        await page.getByRole("log").getByText(text, { exact: true }).waitFor();
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         step = "checking browser errors";
         if (errors.length) console.error("Browser issues", [...new Set(errors)]);
         assert.deepEqual(errors, []);

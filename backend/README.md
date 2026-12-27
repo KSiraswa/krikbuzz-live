@@ -209,7 +209,60 @@ bowling order, dismissals, fall of wickets and newest-first deliveries for
 each innings. The state is null before play begins. Reports follow the
 current revision after scorer corrections and leave the event log intact.
 
-Commentary describes recorded events using fixed rules. Wides and no-balls
+Commentary describes recorded events using a local classifier and fixed wording. Wides and no-balls
 share the next legal delivery's number. Fielder names are unavailable in
 the scoring data. Filter by wickets, boundaries or extras and select
 **Earlier deliveries** to read more than the latest 24 matching balls.
+
+## Live match API
+
+Authenticate with a Bearer token. Use a match UUID or the literal `demo`.
+The demo is included in the unfiltered fixture list. After login, open
+`/matches/demo/live` or choose the T10 demo link in the match centre.
+
+| Method and path | Request and response |
+| --- | --- |
+| GET /api/matches/:id/balls?since=0 | Exclusive integer cursor. Returns `balls`, `latest` and `hasMore`. Use the last ball's `seq` to fetch the next 500. |
+| POST /api/matches/demo/simulate | Admin only. Send `{}` to advance the recording one delivery. Returns `ball`. Real fixtures remain manually scored. |
+| POST /api/matches/:id/ask | Send `{"question":"Who is the top scorer?","innings":1}`. Innings defaults to the latest. Returns `answer` and `version`. |
+| GET /api/matches/:id/chat | Returns the latest 50 messages, oldest first. |
+| POST /api/matches/:id/chat | Send `{"text":"Great shot!"}` with up to 280 characters. Returns 201 and `message`. Moderation rejects abuse with 422. More than five accepted posts per account in ten seconds returns 429. |
+| GET /api/matches/:id/leaderboard | Returns the current scoring `quiz`, your entry and the top 20 names and points in `leaderboard`. |
+| POST /api/matches/:id/predictions | Scoring quiz only. Submit `{"round":0,"answer":3}` using the current question and a listed answer. Returns 201 and `entry`. Duplicate or late answers return 409. |
+
+One quiz round lasts 15 score revisions. Each question gives a hypothetical
+cricket rule scenario. A correct answer earns one non-transferable point.
+There is no stake, purchase, payout, redemption or real match outcome input.
+
+### Delivery stream
+
+Open `/ws?matchId=demo&since=42` with an Authorization Bearer header or
+send a JSON object containing `token` in the first frame within 15 seconds.
+Keep tokens out of URLs. Omit `since` for live-only mode. On reconnect,
+pass the last processed sequence. Replay precedes the `SUBSCRIBED` marker.
+Process each `type: "ball"` once by `seq`. The event includes `innings`,
+`label`, `batter`, `bowler`, `total` (runs on the delivery), `runs`
+(innings total), `wickets`, `balls` (legal count), `legal`, `extra` and
+`commentary`. Chat uses type `chat`. Manual fixtures also emit `SCORE`
+notices for every revision. On correction, refresh the authoritative score
+or report. Sequence gaps on manual fixtures represent non-delivery events.
+The legacy `/api/live` protocol remains available.
+
+The demo replays stored actions through the same scoring engine. PostgreSQL
+persists one recording, its start time and admin advances. Wall-clock time
+determines the current delivery, including across downtime. Every two seconds
+the sequence advances. The match repeats after the chase without resetting
+the sequence. Historical demo deliveries are reconstructed from the recording.
+Use one server instance and a synchronized system clock.
+
+### AI usage and limitations
+
+The server and browser share the question classifier and statistics code.
+It declines weak intent matches and answers supported topics using the
+selected report. Browser questions stay local unless a separate API client
+calls `/ask`. In `language.js`, a small nearest-example classifier selects
+a commentary emphasis, and a template inserts the recorded numbers.
+Scoring writes do not wait on a remote inference service. A small multinomial
+naive Bayes model and a list of blocked terms moderate chat before storage.
+These models use examples supplied in the source. Unfamiliar language can
+be missed or falsely flagged. No hosted LLM or third-party provider is used.

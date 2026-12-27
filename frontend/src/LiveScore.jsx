@@ -4,6 +4,7 @@ import { Activity, ArrowLeft, Radio, Undo2 } from 'lucide-react'
 import { saveToken } from './auth'
 import useMatchFeed from './useMatchFeed'
 import MatchReport from './MatchReport'
+import FanRoom from './FanRoom'
 import ScoringControls from './ScoringControls'
 import './live.css'
 
@@ -38,7 +39,9 @@ function useScore(matchId, request, detailed) {
     }
   }, [accept, expire, path, request])
 
-  const connected = useMatchFeed(matchId, sync)
+  const [messages, setMessages] = useState([])
+  const receive = useCallback(message => setMessages(current => [...current.slice(-49), message]), [])
+  const connected = useMatchFeed(matchId, sync, receive)
 
   async function send(action) {
     if (!score || busy) return
@@ -56,7 +59,7 @@ function useScore(matchId, request, detailed) {
       setBusy(false)
     }
   }
-  return { score, connected, offline, busy, error, send }
+  return { score, connected, offline, busy, error, send, messages }
 }
 
 function Batters({ row, name }) {
@@ -136,9 +139,10 @@ function Board({ state }) {
   </div>
 }
 
-export default function LiveScore({ match, admin, request, view }) {
+export default function LiveScore({ match, admin: isAdmin, request, view }) {
+  const admin = isAdmin && !match.demo
   const detailed = view !== 'live'
-  const { score, connected, offline, busy, error, send } = useScore(match.id, request, detailed)
+  const { score, connected, offline, busy, error, send, messages } = useScore(match.id, request, detailed)
   const state = score?.state
   const startable = match.setup.stage === 'READY'
   const [home, away] = state?.teams ?? [match.homeTeam, match.awayTeam]
@@ -149,7 +153,8 @@ export default function LiveScore({ match, admin, request, view }) {
         {offline ? 'Retrying' : connected ? 'Connected' : 'Reconnecting'}</span>
     </div>
     <h1>{home.name} <small>vs</small> {away.name}</h1>
-    <p>{match.venue} · {new Date(match.startsAt).toLocaleString()}</p>
+    <p>{match.demo ? 'T10 demo · Repeats automatically · A ball every two seconds'
+      : match.venue + ' · ' + new Date(match.startsAt).toLocaleString()}</p>
     <nav className="report-nav" aria-label="Match views">
       <NavLink to={'/matches/' + match.id + '/live'}>Overview</NavLink>
       <NavLink to={'/matches/' + match.id + '/scorecard'}>Scorecard</NavLink>
@@ -169,6 +174,7 @@ export default function LiveScore({ match, admin, request, view }) {
       {error && <p role="alert">{error}</p>}
     </section>}
     {state && detailed && <MatchReport state={state} view={view} />}
+    {state && !detailed && !admin && <a className="room-jump" href="#fan-room">Fan chat &amp; scoring quiz ↓</a>}
     {state && !detailed && <div className={'score-grid' + (admin ? ' with-controls' : '')}>
       <Board state={state} />
       {admin && <aside className="score-box scoring-pad">
@@ -182,5 +188,7 @@ export default function LiveScore({ match, admin, request, view }) {
         {error && <p role="alert">{error}</p>}
       </aside>}
     </div>}
+    {state && !detailed && <FanRoom request={request} matchId={match.id} messages={messages}
+      connected={connected} round={Math.floor(score.version / 15)} />}
   </div>
 }

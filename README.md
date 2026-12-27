@@ -7,6 +7,11 @@ favourite teams, view live scores, review scorecards and filter commentary.
 Admins manage squads, prepare playing XIs and record match events. The
 scoring engine supports T10, T20, ODI and Test matches.
 
+Try the [looping demo](http://127.0.0.1:5000/matches/demo/live) after signing in.
+The demo replays a recorded T10 game every two seconds, one delivery at a time.
+The Overview page includes match chat and a scoring quiz. See the
+[audit report](AUDIT_REPORT.md) for test evidence and known limitations.
+
 ## Production release
 
 Use Node.js 24 from the repository root. Configure `DATABASE_URL` and a
@@ -39,7 +44,7 @@ with 503 when unavailable.
 
 Choose one deployment target. Use the repository root as the service
 directory and keep a single running instance for live notifications.
-Route HTTPS and WebSocket upgrades to the same host, preserving the host
+Route HTTPS and WebSocket upgrades for both `/ws` and `/api/live` to the same host, preserving the host
 header. Set `TRUST_PROXY_HOPS` only for the verified number of trusted
 reverse proxies on every path to Express. Direct connections default to
 zero. See [Express proxy configuration](https://expressjs.com/en/guide/behind-proxies/).
@@ -55,8 +60,10 @@ zero. See [Express proxy configuration](https://expressjs.com/en/guide/behind-pr
 Both configurations use `npm run release` and `node backend/production-server.js`.
 Before routing traffic, check migration status, confirm `/api/ready` returns
 200 and verify a signed-in match page reports **Connected**. To roll back
-this release, redeploy the last working application revision. This release
-adds no database changes.
+this release, redeploy the last working application revision and leave the
+new tables intact. The additive `20261227090000_match_room` migration creates
+the demo, chat and quiz tables. Review and apply pending migrations before
+starting the updated server.
 
 ## Ask Krikbuzz
 
@@ -75,12 +82,15 @@ Answers follow the selected innings. **Match summary** and **Who won?**
 cover the whole match. Live revisions, including scoring corrections,
 refresh the answer. Switching innings clears the question.
 
-The assistant runs in the browser. A nearest-neighbour classifier uses
+The interactive assistant runs in the browser. A nearest-neighbour classifier uses
 TF-IDF weights for words and word pairs to match English questions against
 labelled examples in `frontend/src/questionModel.js`. The topic selects
 a calculation in `frontend/src/matchInsights.js`. The app reads the same
 authenticated report as the scorecard. It keeps questions in page memory
-and requires no external AI service, API key or additional database tables.
+and requires no external AI service or API key. API callers can also
+submit questions directly to the server using the authenticated `/ask`
+endpoint. The UI highlights up to three distinct recorded deliveries per
+innings. The [API guide](backend/README.md) explains the local models.
 
 The classifier covers a limited set of cricket topics. It can misinterpret
 unusual wording, and weak or ambiguous matches prompt a retry. Check the

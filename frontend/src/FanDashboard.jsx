@@ -161,13 +161,16 @@ export default function FanDashboard({ user, history, request }) {
         {featured ? <MatchCard match={featured} featured /> : <section className="fan-intro">
           <h2>Follow the game.</h2>
           <p>{noMatches ? 'Live scores, upcoming fixtures and results will appear here.' : 'No active fixtures right now.'}</p>
-          <Link to={user.role === 'ADMIN' ? '/admin' : '/teams'}>
-            {user.role === 'ADMIN' ? 'Open admin dashboard' : 'Explore teams'} <ArrowRight />
+          <Link to={user.role === 'ADMIN' ? '/admin' : '/matches/demo/live'}>
+            {user.role === 'ADMIN' ? 'Open admin dashboard' : 'Watch the T10 demo'} <ArrowRight />
           </Link>
         </section>}
         {teamError ? <p role="alert">Teams unavailable. <Link to="/teams">Open directory</Link></p>
           : <FavouriteTeams teams={teams} favourites={favourites} toggle={toggle} stored={stored} />}
       </div>}
+      {!history && (featured || user.role === 'ADMIN') && <Link className="demo-link" to="/matches/demo/live">
+        <Radio /> Watch the looping T10 demo · Kochi Waves vs Jaipur Suns <ArrowRight />
+      </Link>}
       {(!noMatches || history) && <section className="fan-feed">
         <div className="fan-heading">
           <h2>{history ? 'Past fixtures' : 'Browse matches'}</h2>

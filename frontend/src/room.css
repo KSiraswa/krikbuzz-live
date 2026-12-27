@@ -1,0 +1,38 @@
+.cricket .demo-link {
+  display: flex;
+  padding: 16px 20px;
+  margin-top: 16px;
+  background: #dcf5e7;
+  color: #00583e;
+  border-radius: 13px;
+  gap: 12px;
+}
+.demo-link svg:last-child { margin-left: auto; }
+.room-jump { margin-top: 16px; font-size: 14px; }
+#fan-room { margin-top: 28px; scroll-margin-top: 24px; }
+#fan-room h2 { display: flex; align-items: center; gap: 9px; }
+#fan-room h2 svg { color: var(--green); }
+#fan-room > h2 { margin-bottom: 16px; }
+.fan-room-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; }
+.fan-room-grid p { font-size: 14px; }
+.chat-log { height: 230px; overflow-y: auto; margin: 16px 0; background: #f4f9f6; padding: 14px; border-radius: 10px; }
+.chat-log > div { padding: 6px 0; }
+.chat-log strong { color: #005c41; font-size: 14px; }
+.chat-log time { color: #49695d; font-size: 12px; margin-left: 10px; }
+.chat-panel form, .quiz-options { display: flex; gap: 8px; }
+.cricket .chat-panel input {
+  flex: 1; min-width: 0; padding: 10px 12px; font-size: 16px; border: 1px solid #bbd1c6; border-radius: 10px;
+}
+.quiz-panel h3 { margin: 20px 0 12px; font-size: 16px; }
+.cricket .quiz-options button {
+  flex: 1; padding: 12px; font-weight: bold; border-radius: 10px; color: #035339; background: #e6f5ee;
+}
+.quiz-options button:is([aria-pressed=true], :hover:enabled) { background: #006747; color: white; }
+.cricket .quiz-options button:disabled { cursor: default; opacity: 1; }
+.quiz-panel ol { margin: 0; padding-left: 18px; overflow-y: auto; max-height: 145px; }
+.quiz-panel li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.quiz-panel li b { color: var(--green); float: right; margin-left: 8px; }
+@media (max-width: 700px) {
+  .fan-room-grid { grid-template-columns: minmax(0, 1fr); }
+  .cricket .demo-link { font-size: 14px; }
+}

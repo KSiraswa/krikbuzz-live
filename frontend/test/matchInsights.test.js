@@ -85,6 +85,14 @@ test('over totals include illegal deliveries without counting extra legal balls'
   assert.match(analyse(state, row).answer('Biggest over'), /Over 1 · 12 runs/)
 })
 
+test('highlights use distinct stored deliveries and recalculate after a correction', () => {
+  const { row, state } = fixture()
+  row.deliveries.forEach((d, i) => { d.version = 5 - i; d.boundary = d.total >= 4 })
+  assert.deepEqual(analyse(state, row).highlights.map(d => d.version), [2, 3, 5])
+  row.deliveries = row.deliveries.slice(-2)
+  assert.deepEqual(analyse(state, row).highlights.map(d => d.version), [1, 2])
+})
+
 test('chase, innings break, final result and Test matches handle different limits', () => {
   const { row, state } = fixture()
   row.end = 'All out'
