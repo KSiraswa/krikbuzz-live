@@ -113,8 +113,16 @@ with 503 when unavailable.
 
 ### Hosting
 
-Choose one deployment target. Use the repository root as the service
-directory and keep a single running instance for live notifications.
+Railway is the verified public host on 27 December 2026. Its trial alone
+does not cover 31 January 2027. The [Render Free Blueprint](https://render.com/deploy?repo=https://github.com/KSiraswa/krikbuzz-live)
+is a prepared alternative pending workspace authorization and live checks.
+See the [hosting decision and verification steps](DEPLOYMENT.md#availability-through-31-january-2027)
+before choosing the competition link.
+
+Both hosts can use the existing Neon database. Use one hostname for the
+scorer and all viewers during a demonstration. Each process has its own live
+connections and there is no shared relay configured in the Blueprint.
+Use the repository root as the service directory and one instance per host.
 Route HTTPS and WebSocket upgrades for both `/ws` and `/api/live` to the same host, preserving the host
 header. Set `TRUST_PROXY_HOPS` only for the verified number of trusted
 reverse proxies on every path to Express. Direct connections default to
@@ -132,9 +140,8 @@ Both configurations use `npm run release` and `node backend/production-server.js
 All 7 Prisma migrations (including the additive `20261227090000_match_room` and
 `20261227120000_fan_predictions` migrations for demo, chat, quiz and live
 prediction tables) are applied on the project's Neon database (`silent-tree-89738070`).
-Before routing traffic to any environment, check migration status (`npm run db:status --prefix backend`),
-apply pending migrations if any (`npm run db:deploy --prefix backend`), confirm `/api/ready`
-returns 200 and verify a signed-in match page reports **Connected**. To roll back
+For this second host, skip migration, seed and Admin creation. Confirm
+`/api/ready` returns 200 and verify a signed-in replay reports **Connected**. To roll back
 this release, redeploy the last working application revision and leave the
 new tables intact. An idempotent demo fixture seed script (`npm run seed:demo --prefix backend`)
 is also available for non-destructive match seeding when approved.

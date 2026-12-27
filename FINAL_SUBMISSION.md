@@ -2,7 +2,21 @@
 
 **[Open the app](https://krikbuzz-live-production-55d0c841.up.railway.app) · [GitHub repository](https://github.com/KSiraswa/krikbuzz-live) · [Judge walkthrough](AI_WALKTHROUGH.md)**
 
-**Verified application build** [`7d86da0e1292d2958959765721ee056e1ed48382`](https://github.com/KSiraswa/krikbuzz-live/commit/7d86da0e1292d2958959765721ee056e1ed48382). The production home page, health and readiness endpoints returned 200. The latest documentation is on [main](https://github.com/KSiraswa/krikbuzz-live/commits/main/). Check the live `X-Release` header on [readiness](https://krikbuzz-live-production-55d0c841.up.railway.app/api/ready) for the deployed revision.
+## Portal fields
+
+1. **GitHub repository link** — https://github.com/KSiraswa/krikbuzz-live
+2. **Live link to your working solution** — https://krikbuzz-live-production-55d0c841.up.railway.app
+3. **What you built, in 3 lines** — 426 characters including two line breaks
+
+```text
+Krikbuzz Live turns each scored ball into live scores, commentary and scorecards. Fans can ask questions in English and check answers against the scorecard.
+React and Node.js use WebSockets for live updates and Neon PostgreSQL for match history. A local TF-IDF model matches questions to stats calculations.
+Next, I would expand the question set with feedback from cricket fans and measure answer accuracy on unseen questions.
+```
+
+**Before submitting** — The live link above is the working Railway candidate. Its trial alone falls short of 31 January. Confirm the [hosting decision](DEPLOYMENT.md#availability-through-31-january-2027) first. Render has a prepared Free Blueprint and no verified public deployment. Check the portal declaration personally, including the statements about authorship and understanding every line. Review the [AI usage log](README.md#ai-usage-log) before deciding whether you can attest to it.
+
+**Railway verification on 27 December 2026** — [db41da6](https://github.com/KSiraswa/krikbuzz-live/commit/db41da628b5a3594241954a77dcef205aed76a67) returned 200 for the home page, health and readiness. An isolated Chrome session verified the judge Fan, denied Admin access for that Fan (403), received secure WebSocket frames and saw score changes in the looping replay. Prediction options and the leaderboard loaded. The replay, scorecard, filtered commentary and local AI summary fit 390 × 844 without horizontal overflow. The Fan logged out successfully. This check made no prediction or scoring submissions. For later documentation revisions, compare the live `X-Release` header on [readiness](https://krikbuzz-live-production-55d0c841.up.railway.app/api/ready) with [main](https://github.com/KSiraswa/krikbuzz-live/commits/main/).
 
 ## Project summary
 
@@ -72,7 +86,7 @@ The [public Round 2 page](https://acciojob.com/aiopen) describes the project, li
 | Public repository created after 21 December at midnight | [GitHub metadata](https://api.github.com/repos/KSiraswa/krikbuzz-live) shows 26 December 2026 at 10:34:34 IST. | PASS |
 | No exposed repository secrets, including history | Redacted all-ref scan and direct secret comparison. See [scan scope](AUDIT_REPORT.md#submission-checks--27-december-2026). | PASS |
 | Works from incognito without developer assistance | Public signup, fresh login, live replay, scorecard, Ask AI and logout passed. | PASS |
-| Accessible through 31 January 2027 | The current trial is expected to expire on 26 January or earlier. No replacement has been deployed. See [hosting options](DEPLOYMENT.md#availability-through-31-january-2027). | FAIL on current trial |
+| Accessible through 31 January 2027 | Trial expiry is expected by 26 January. The Railway Free transition and Render deployment are unverified. See [hosting options](DEPLOYMENT.md#availability-through-31-january-2027). | FAIL on current trial |
 | README setup, environment template, test logins, feature status and AI usage | [README](README.md) and [blank environment template](.env.example). The dedicated Fan password is private. Self-service signup is available. | PASS |
 | Architecture diagram, data model and trade-offs | [Architecture](ARCHITECTURE.md) sections 1, 3 and 6. | PASS |
 | Exact endpoint and tool names | The [implementation inventory](API_DOCUMENTATION.md) needs comparison with the original assigned brief. | UNVERIFIED |
@@ -87,7 +101,8 @@ The manual match and the looping replay are separate. Local model tests cover ex
 - [x] Confirm production Admin access and verify the database role
 - [x] Seed and validate the production T10 without starting play
 - [x] Rehearse all five prompts and the scoring correction in isolated Chrome
-- [ ] Confirm the hosting allowance and plan transition through 31 January. Compare the original endpoint and tool list with the API inventory.
+- [ ] Confirm the hosting allowance and live hostname through 31 January. Follow the [Render checks](DEPLOYMENT.md#render-deployment-and-acceptance) before switching URLs.
+- [ ] Compare the original endpoint and tool list with the API inventory when the assigned brief becomes available.
 - [ ] Use a private portal field for the reviewer Fan password if requested. Keep live credentials out of the repository, screenshots and ZIP.
 - [ ] Sign in privately just before presenting. Verify the Ready row and keep the audit report open.
 - [ ] Check the [participant portal](https://indiaaiopen.acciojob.com/) for the assigned brief, remaining time and required fields. Use the repository and live app links above.
